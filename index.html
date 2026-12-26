@@ -1835,10 +1835,44 @@
                     ctx.fillStyle = '#38bdf8'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
                     ctx.fillRect(ab.x - 11, ab.y - 8, 22, 16); ctx.strokeRect(ab.x - 11, ab.y - 8, 22, 16);
                 }
+                // 武器ドロップ（リアル銃身＋レアリティオーラ）
                 for (var li = 0; li < loot.length; li++) {
                     var lt = loot[li];
-                    ctx.fillStyle = lt.weapon.rarity.color; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5;
-                    ctx.beginPath(); ctx.arc(lt.x, lt.y + Math.sin(tNow + lt.phase) * 4, 15, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+                    var wObj = lt.weapon;
+                    var floatY = lt.y + Math.sin(tNow + lt.phase) * 4;
+
+                    ctx.save();
+                    ctx.translate(lt.x, floatY);
+
+                    // レアリティ光彩リング
+                    var glow = ctx.createRadialGradient(0, 0, 4, 0, 0, 28);
+                    glow.addColorStop(0, wObj.rarity.color + '88');
+                    glow.addColorStop(1, 'rgba(255,255,255,0)');
+                    ctx.fillStyle = glow;
+                    ctx.beginPath();
+                    ctx.arc(0, 0, 28, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    // 台座バッジ
+                    ctx.fillStyle = 'rgba(255,255,255,0.92)';
+                    ctx.strokeStyle = wObj.rarity.color;
+                    ctx.lineWidth = 2.5;
+                    ctx.beginPath();
+                    ctx.arc(0, 0, 19, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+
+                    // 既存のリアル武器グラフィックを流用（少し傾けて立体感）
+                    ctx.rotate(-0.35);
+                    drawWeaponGraphic(ctx, wObj.id, -6, 0, 1.05);
+                    ctx.rotate(0.35);
+
+                    // レアリティ＆武器名ラベル
+                    ctx.fillStyle = '#0f172a';
+                    ctx.font = 'bold 10px sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.fillText(wObj.rarity.name + ' ' + wObj.name, 0, 31);
+                    ctx.restore();
                 }
 
                 // ゾンビ
