@@ -1572,4 +1572,498 @@
                     if (p.chatTimer > 0) { p.chatTimer -= dt; if (p.chatTimer <= 0) p.chatText = ''; }
 
                     if (p.reloadTimer > 0) {
-                        p
+                       p.reloadTimer -= dt;
+                        if (p.reloadTimer <= 0) {
+                            p.reloadTimer = 0;
+                            var w = p.weapons[p.weaponIdx];
+                            var need = Math.min(w.mag - w.ammo, w.reserve);
+                            w.ammo += need;
+                            w.reserve -= need;
+                        }
+                    }
+
+                    var moveX = 0, moveY = 0;
+                    if (!p.isBot) {
+                        if (keys['KeyW'] || keys['ArrowUp']) moveY -= 1;
+                        if (keys['KeyS'] || keys['ArrowDown']) moveY += 1;
+                        if (keys['KeyA'] || keys['ArrowLeft']) moveX -= 1;
+                        if (keys['KeyD'] || keys['ArrowRight']) moveX += 1;
+                        moveX += joyInput.x;
+                        moveY += joyInput.y;
+                        var mLen = Math.hypot(moveX, moveY);
+                        if (mLen > 1) { moveX /= mLen; moveY /= mLen; }
+
+                        if (mouseAim.active) {
+                            var worldMouseX = mouseAim.x + camX - canvas.width / 2;
+                            var worldMouseY = mouseAim.y + camY - canvas.height / 2;
+                            p.angle = Math.atan2(worldMouseY - p.y, worldMouseX - p.x);
+                        } else if (mLen > 0.15) {
+                            p.angle = Math.atan2(moveY, moveX);
+                        }
+                    } else {
+                        var targetZ = null, bestD = 520;
+                        for (var zi = 0; zi < zombies.length; zi++) {
+                            var d = dist(p.x, p.y, zombies[zi].x, zombies[zi].y);
+                            if (d < bestD) { bestD = d; targetZ = zombies[zi]; }
+                        }
+                        if (targetZ) {
+                            p.angle = Math.atan2(targetZ.y - p.y, targetZ.x - p.x);
+                            if (bestD > 190) { moveX = Math.cos(p.angle); moveY = Math.sin(p.angle); }
+                            if (bestD < 460 && Math.random() < 0.14) tryShoot(p);
+                        } else {
+                            p.angle += dt * 0.6;
+                            moveX = Math.cos(p.angle) * 0.5;
+                            moveY = Math.sin(p.angle) * 0.5;
+                        }
+                    }
+
+                    var baseSpd = 210 + (p.charDef.spdStat - 70) * 1.1;
+                    if (p.pet && p.pet.id === 'hime') baseSpd *= 1.14;
+                    if (p.dashTimer > 0) {
+                        p.dashTimer -= dt;
+                        baseSpd *= 2.3;
+                    }
+                    p.x = clamp(p.x + moveX * baseSpd * dt, 45, WORLD_SIZE - 45);
+                    p.y = clamp(p.y + moveY * baseSpd * dt, 45, WORLD_SIZE - 45);
+
+                    // コイン・ポーション・弾薬・武器の回収
+                    var magRadius = (p.pet && p.pet.id === 'komugi') ? 135 : 46;
+                    for (var ci = coins.length - 1; ci >= 0; ci--) {
+                        var c = coins[ci];
+                        var cd = dist(p.x, p.y, c.x, c.y);
+                        if (cd < magRadius && cd > 1) {
+                            c.x += ((p.x - c.x) / cd) * 320 * dt;
+                            c.y += ((p.y - c.y) / cd) * 320 * dt;
+                        }
+                        if (cd < 28) {
+                            p.coins += c.value;
+                            p.score += c.value * 10;
+                            if (!p.isBot) { totalCoins += c.value; sfxCoin(); }
+                            coins.splice(ci, 1);
+                        }
+                    }
+                    for (var pri = potions.length - 1; pri >= 0; pri--) {
+                        if (dist(p.x, p.y, potions[pri].x, potions[pri].y) < 34) {
+                            p.hp = Math.min(p.maxHp, p.hp + potions[pri].heal);
+                            if (!p.isBot) { sfxDrink(); showToast('HP回復！'); }
+                            potions.splice(pri, 1);
+                        }
+                    }
+                    for (var ai = ammoBoxes.length - 1; ai >= 0; ai--) {
+                        if (dist(p.x, p.y, ammoBoxes[ai].x, ammoBoxes[ai].y) < 34) {
+                            for (var wi = 0; wi < p.weapons.length; wi++) {
+                                p.weapons[wi].reserve = Math.min(p.weapons[wi].maxReserve, p.weapons[wi].reserve + p.weapons[wi].mag * 2);
+                            }
+                            if (!p.isBot) { sfxAmmoPickup(); showToast('弾薬ゲット！'); }
+                            ammoBoxes.splice(ai, 1);
+                        }
+                    }
+                    for (var li = loot.length - 1; li >= 0; li--) {
+                        if (dist(p.x, p.y, loot[li].x, loot[li].y) < 36) {
+                            var nw = loot[li].weapon;
+                            if (p.weapons.length < 2) p.weapons.push(nw);
+                            else p.weapons[p.weaponIdx] = nw;
+                            if (!p.isBot) { sfxSelect(); showToast(nw.rarity.name + ' ' + nw.name + ' を獲得！'); }
+                            loot.splice(li, 1);
+                        }
+                    }
+
+                    // 仲間（魔法陣）との契約
+                    for (var pci = 0; pci < petCircles.length; pci++) {
+                        var pc = petCircles[pci];
+                        if (pc.cd <= 0 && dist(p.x, p.y, pc.x, pc.y) < 56) {
+                            p.pet = pc.pet;
+                            pc.cd = 15;
+                            if (!p.isBot) {
+                                if (pc.pet.kind === 'dog') sfxBark(); else sfxMeow();
+                                showToast(pc.pet.name + ' が仲間に！');
+                            }
+                        }
+                    }
+
+                    // 仲間の効果
+                    if (p.pet) {
+                        p.petTimer += dt;
+                        if (p.pet.id === 'karin' && p.petTimer >= 4.0) {
+                            p.petTimer = 0;
+                            p.hp = Math.min(p.maxHp, p.hp + 8);
+                        } else if (p.pet.id === 'leon' && p.petTimer >= 1.1) {
+                            p.petTimer = 0;
+                            var nz = zombies[0];
+                            if (nz) {
+                                var ang = Math.atan2(nz.y - p.y, nz.x - p.x);
+                                bullets.push({ ownerId: p.id, x: p.x, y: p.y, vx: Math.cos(ang) * 650, vy: Math.sin(ang) * 650, dmg: 26, color: '#fb923c', splash: 0, life: 1.0, isPet: true });
+                            }
+                        } else if (p.pet.id === 'komugi' && p.petTimer >= 3.5) {
+                            p.petTimer = 0;
+                            for (var szi = 0; szi < zombies.length; szi++) {
+                                if (dist(p.x, p.y, zombies[szi].x, zombies[szi].y) < 220) zombies[szi].stun = 1.6;
+                            }
+                        }
+                    }
+
+                    if (!p.isBot && isShooting) tryShoot(p);
+                }
+
+                var me = players[0];
+                if (me) {
+                    camX += (me.x - camX) * Math.min(1, dt * 8);
+                    camY += (me.y - camY) * Math.min(1, dt * 8);
+                }
+
+                // 弾丸更新
+                for (var bi = bullets.length - 1; bi >= 0; bi--) {
+                    var b = bullets[bi];
+                    b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
+                    var hit = false;
+                    for (var zj = zombies.length - 1; zj >= 0; zj--) {
+                        var z = zombies[zj];
+                        if (dist(b.x, b.y, z.x, z.y) < z.radius + 7) {
+                            damageZombie(zj, b.dmg, b.ownerId);
+                            if (b.splash > 0) {
+                                spawnParticles(b.x, b.y, '#fb923c', 16, 220);
+                                for (var zk = zombies.length - 1; zk >= 0; zk--) {
+                                    if (zk !== zj && dist(b.x, b.y, zombies[zk].x, zombies[zk].y) < b.splash) {
+                                        damageZombie(zk, Math.round(b.dmg * 0.6), b.ownerId);
+                                    }
+                                }
+                            }
+                            hit = true;
+                            break;
+                        }
+                    }
+                    if (hit || b.life <= 0 || b.x < 0 || b.x > WORLD_SIZE || b.y < 0 || b.y > WORLD_SIZE) {
+                        bullets.splice(bi, 1);
+                    }
+                }
+
+                // ゾンビ更新
+                for (var zi2 = zombies.length - 1; zi2 >= 0; zi2--) {
+                    var z2 = zombies[zi2];
+                    if (z2.hitFlash > 0) z2.hitFlash -= dt;
+                    if (z2.stun > 0) { z2.stun -= dt; continue; }
+                    var targetP = null, bestPD = 99999;
+                    for (var pi2 = 0; pi2 < players.length; pi2++) {
+                        if (!players[pi2].alive) continue;
+                        var pd = dist(z2.x, z2.y, players[pi2].x, players[pi2].y);
+                        if (pd < bestPD) { bestPD = pd; targetP = players[pi2]; }
+                    }
+                    if (targetP) {
+                        z2.angle = Math.atan2(targetP.y - z2.y, targetP.x - z2.x);
+                        z2.x += Math.cos(z2.angle) * z2.speed * dt;
+                        z2.y += Math.sin(z2.angle) * z2.speed * dt;
+                        if (bestPD < z2.radius + 18 && targetP.hurtCd <= 0) {
+                            targetP.hp -= z2.dmg;
+                            targetP.hurtCd = 0.7;
+                            if (!targetP.isBot) sfxHurt();
+                            if (targetP.hp <= 0) {
+                                targetP.hp = 0;
+                                targetP.alive = false;
+                                if (!targetP.isBot) { endGame(); return; }
+                            }
+                        }
+                    }
+                }
+
+                // パーティクル＆花びら
+                for (var pti = particles.length - 1; pti >= 0; pti--) {
+                    var pt = particles[pti];
+                    pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.life -= dt;
+                    if (pt.life <= 0) particles.splice(pti, 1);
+                }
+                for (var pli = 0; pli < petals.length; pli++) {
+                    var pl = petals[pli];
+                    pl.x += pl.vx * dt; pl.y += pl.vy * dt;
+                    if (pl.x > WORLD_SIZE) pl.x = 0;
+                    if (pl.y > WORLD_SIZE) pl.y = 0;
+                }
+            }
+
+            function draw() {
+                var w = canvas.width, h = canvas.height;
+                ctx.clearRect(0, 0, w, h);
+
+                ctx.save();
+                ctx.translate(w / 2 - camX, h / 2 - camY);
+
+                var bg = ctx.createLinearGradient(0, 0, WORLD_SIZE, WORLD_SIZE);
+                bg.addColorStop(0, '#fbcfe8');
+                bg.addColorStop(0.5, '#e0f2fe');
+                bg.addColorStop(1, '#ede9fe');
+                ctx.fillStyle = bg;
+                ctx.fillRect(0, 0, WORLD_SIZE, WORLD_SIZE);
+
+                // 雲
+                ctx.fillStyle = 'rgba(255,255,255,0.52)';
+                for (var i = 0; i < clouds.length; i++) {
+                    var cl = clouds[i];
+                    ctx.beginPath(); ctx.arc(cl.x, cl.y, cl.r, 0, Math.PI * 2); ctx.fill();
+                }
+
+                // 境界線
+                ctx.strokeStyle = '#c084fc'; ctx.lineWidth = 8;
+                ctx.strokeRect(20, 20, WORLD_SIZE - 40, WORLD_SIZE - 40);
+
+                // 仲間魔法陣
+                for (var pci = 0; pci < petCircles.length; pci++) {
+                    var pc = petCircles[pci];
+                    ctx.save();
+                    ctx.strokeStyle = pc.cd > 0 ? 'rgba(148,163,184,0.6)' : '#ec4899';
+                    ctx.lineWidth = 3;
+                    ctx.beginPath(); ctx.arc(pc.x, pc.y, 44, 0, Math.PI * 2); ctx.stroke();
+                    drawPet3D(ctx, pc.pet, pc.x, pc.y - 6, 1.15, performance.now() * 0.001);
+                    ctx.fillStyle = '#3b0764'; ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center';
+                    ctx.fillText(pc.pet.name + (pc.cd > 0 ? ' (' + Math.ceil(pc.cd) + 's)' : ''), pc.x, pc.y + 34);
+                    ctx.restore();
+                }
+
+                // アイテム
+                var tNow = performance.now() * 0.004;
+                for (var ci = 0; ci < coins.length; ci++) {
+                    var c = coins[ci];
+                    ctx.fillStyle = c.value >= 5 ? '#f59e0b' : '#facc15';
+                    ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
+                    ctx.beginPath(); ctx.arc(c.x, c.y + Math.sin(tNow + c.phase) * 3, c.value >= 5 ? 10 : 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+                }
+                for (var pri = 0; pri < potions.length; pri++) {
+                    var pr = potions[pri];
+                    ctx.fillStyle = '#34d399'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5;
+                    ctx.beginPath(); ctx.arc(pr.x, pr.y + Math.sin(tNow + pr.phase) * 3, 12, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+                }
+                for (var ai = 0; ai < ammoBoxes.length; ai++) {
+                    var ab = ammoBoxes[ai];
+                    ctx.fillStyle = '#38bdf8'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
+                    ctx.fillRect(ab.x - 11, ab.y - 8, 22, 16); ctx.strokeRect(ab.x - 11, ab.y - 8, 22, 16);
+                }
+                for (var li = 0; li < loot.length; li++) {
+                    var lt = loot[li];
+                    ctx.fillStyle = lt.weapon.rarity.color; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5;
+                    ctx.beginPath(); ctx.arc(lt.x, lt.y + Math.sin(tNow + lt.phase) * 4, 15, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+                }
+
+                // ゾンビ
+                for (var zi = 0; zi < zombies.length; zi++) drawZombie(zombies[zi]);
+
+                // プレイヤー＆ボット
+                for (var pi = 0; pi < players.length; pi++) {
+                    var p = players[pi];
+                    if (!p.alive) continue;
+                    var wId = p.weapons[p.weaponIdx] ? p.weapons[p.weaponIdx].id : p.charDef.weapon;
+                    drawHero3D(ctx, p.charDef, p.x, p.y, 20, p.angle, performance.now() * 0.001, 'game', wId);
+                    if (p.pet) drawPet3D(ctx, p.pet, p.x - Math.cos(p.angle) * 28, p.y - Math.sin(p.angle) * 28, 0.9, performance.now() * 0.001);
+
+                    ctx.fillStyle = '#1e293b'; ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center';
+                    ctx.fillText(p.name, p.x, p.y - 34);
+                    if (p.chatText) {
+                        ctx.fillStyle = 'rgba(255,255,255,0.95)';
+                        ctx.fillRect(p.x - 52, p.y - 62, 104, 22);
+                        ctx.fillStyle = '#db2777'; ctx.font = 'bold 11px sans-serif';
+                        ctx.fillText(p.chatText, p.x, p.y - 47);
+                    }
+                }
+
+                // 弾丸
+                for (var bi = 0; bi < bullets.length; bi++) {
+                    var b = bullets[bi];
+                    ctx.fillStyle = b.color;
+                    ctx.beginPath(); ctx.arc(b.x, b.y, b.splash > 0 ? 7 : 4.5, 0, Math.PI * 2); ctx.fill();
+                }
+
+                // パーティクル＆花びら
+                for (var pti = 0; pti < particles.length; pti++) {
+                    var pt = particles[pti];
+                    ctx.globalAlpha = clamp(pt.life / pt.maxLife, 0, 1);
+                    ctx.fillStyle = pt.color;
+                    ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2); ctx.fill();
+                }
+                ctx.globalAlpha = 0.75;
+                for (var pli = 0; pli < petals.length; pli++) {
+                    var pl = petals[pli];
+                    ctx.fillStyle = pl.c;
+                    ctx.beginPath(); ctx.ellipse(pl.x, pl.y, pl.s, pl.s * 0.6, 0.5, 0, Math.PI * 2); ctx.fill();
+                }
+                ctx.globalAlpha = 1;
+                ctx.restore();
+            }
+
+            function endGame() {
+                if (!gameRunning) return;
+                gameRunning = false;
+                hudLayer.classList.add('hidden');
+                resultScreen.classList.remove('hidden');
+                var sorted = getLeaderboard();
+                var me = players[0];
+                var myRank = sorted.findIndex(function (p) { return p.id === 'me'; }) + 1;
+                el('resultTitle').textContent = (gameMode === 'team' && teamClearAchieved) ? 'チームクリア！' : 'ゲーム終了！';
+                el('resultRank').textContent = myRank + '位！（スコア ' + (me ? me.score : 0) + '）';
+                el('resultBoard').innerHTML = sorted.map(function (p, i) {
+                    return '<div>' + (i + 1) + '. ' + p.name + ' — ' + p.score + 'pt (🪙' + p.coins + ')</div>';
+                }).join('');
+                updatePreviewUI();
+                requestAnimationFrame(renderPreviewLoop);
+            }
+
+            function gameLoop(now) {
+                if (!gameRunning) return;
+                var dt = Math.min(0.05, (now - lastTime) / 1000);
+                lastTime = now;
+                update(dt);
+                draw();
+                updateHUD();
+                requestAnimationFrame(gameLoop);
+            }
+
+            // ===== 入力イベント =====
+            modeVersusBtn.addEventListener('click', function () {
+                gameMode = 'versus';
+                modeVersusBtn.classList.add('active-versus');
+                modeTeamBtn.classList.remove('active-team');
+            });
+            modeTeamBtn.addEventListener('click', function () {
+                gameMode = 'team';
+                modeTeamBtn.classList.add('active-team');
+                modeVersusBtn.classList.remove('active-versus');
+            });
+            startBtn.addEventListener('click', startGame);
+            replayBtn.addEventListener('click', function () {
+                resultScreen.classList.add('hidden');
+                lobbyScreen.classList.remove('hidden');
+                updatePreviewUI();
+            });
+
+            muteBtn.addEventListener('click', function () {
+                isMuted = !isMuted;
+                muteBtn.textContent = isMuted ? '🔇' : '🔊';
+            });
+
+            var chatButtons = teamChatBar.querySelectorAll('.chat-btn');
+            for (var cbi = 0; cbi < chatButtons.length; cbi++) {
+                chatButtons[cbi].addEventListener('click', function () {
+                    var me = players[0];
+                    if (!me) return;
+                    me.chatText = this.getAttribute('data-chat') || '';
+                    me.chatTimer = 2.4;
+                    showToast(me.name + ': ' + me.chatText);
+                });
+            }
+
+            btnSwitch.addEventListener('click', function () {
+                var me = players[0];
+                if (!me || me.weapons.length < 2) return;
+                me.weaponIdx = (me.weaponIdx + 1) % me.weapons.length;
+                me.reloadTimer = 0;
+                sfxSelect();
+            });
+            btnReload.addEventListener('click', function () {
+                var me = players[0];
+                if (me) startReload(me);
+            });
+            btnDash.addEventListener('click', function () {
+                var me = players[0];
+                if (!me || me.dashCd > 0) return;
+                me.dashTimer = 0.22;
+                me.dashCd = 1.6;
+                sfxSelect();
+            });
+
+            function setShoot(val) { isShooting = val; }
+            btnShoot.addEventListener('pointerdown', function (e) { e.preventDefault(); unlockAudio(); setShoot(true); });
+            window.addEventListener('pointerup', function () { setShoot(false); });
+            window.addEventListener('pointercancel', function () { setShoot(false); });
+
+            var joyPointerId = null;
+            joystickZone.addEventListener('pointerdown', function (e) {
+                e.preventDefault();
+                unlockAudio();
+                joyPointerId = e.pointerId;
+                joystickZone.setPointerCapture(e.pointerId);
+            });
+            joystickZone.addEventListener('pointermove', function (e) {
+                if (e.pointerId !== joyPointerId) return;
+                var rect = joystickZone.getBoundingClientRect();
+                var cx = rect.left + rect.width / 2;
+                var cy = rect.top + rect.height / 2;
+                var maxR = rect.width * 0.36;
+                var dx = e.clientX - cx;
+                var dy = e.clientY - cy;
+                var len = Math.hypot(dx, dy);
+                if (len > maxR) { dx = (dx / len) * maxR; dy = (dy / len) * maxR; }
+                joystickKnob.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
+                joyInput.x = dx / maxR;
+                joyInput.y = dy / maxR;
+            });
+            function resetJoy(e) {
+                if (e && e.pointerId !== joyPointerId) return;
+                joyPointerId = null;
+                joyInput.x = 0;
+                joyInput.y = 0;
+                joystickKnob.style.transform = 'translate(0px,0px)';
+            }
+            joystickZone.addEventListener('pointerup', resetJoy);
+            joystickZone.addEventListener('pointercancel', resetJoy);
+
+            canvas.addEventListener('pointermove', function (e) {
+                if (e.pointerType === 'mouse') {
+                    mouseAim.active = true;
+                    mouseAim.x = e.clientX;
+                    mouseAim.y = e.clientY;
+                }
+            });
+            canvas.addEventListener('mousedown', function (e) {
+                if (e.button === 0) { unlockAudio(); isShooting = true; }
+            });
+            window.addEventListener('mouseup', function () {
+                if (joyPointerId === null && !btnShoot.matches(':active')) isShooting = false;
+            });
+
+            window.addEventListener('keydown', function (e) {
+                keys[e.code] = true;
+                if (e.code === 'Space') { unlockAudio(); isShooting = true; }
+                if (e.code === 'KeyR' && players[0]) startReload(players[0]);
+                if (e.code === 'KeyQ' && players[0] && players[0].weapons.length > 1) {
+                    players[0].weaponIdx = (players[0].weaponIdx + 1) % players[0].weapons.length;
+                }
+                if (e.code === 'ShiftLeft' && players[0] && players[0].dashCd <= 0) {
+                    players[0].dashTimer = 0.22;
+                    players[0].dashCd = 1.6;
+                }
+            });
+            window.addEventListener('keyup', function (e) {
+                keys[e.code] = false;
+                if (e.code === 'Space') isShooting = false;
+            });
+
+            // ルーム作成・参加（Firebase設定済み時のみ有効）
+            if (createRoomBtn) {
+                createRoomBtn.addEventListener('click', function () {
+                    if (!isFirebaseReady || !fbDb) { showToast('ソロモードで遊べます'); return; }
+                    activeRoomCode = (roomCodeInput.value || 'CAT7').trim().toUpperCase();
+                    isRoomHost = true; isOnlineGame = true;
+                    roomRef = fbDb.ref('rooms/' + activeRoomCode);
+                    roomRef.child('players/' + myPlayerId).set({ name: playerNameInput.value || 'クラウド', charId: selectedCharId });
+                    roomLobbyInfo.classList.remove('hidden');
+                    activeRoomCodeEl.textContent = activeRoomCode;
+                    hostStartBtn.classList.remove('hidden');
+                });
+            }
+            if (joinRoomBtn) {
+                joinRoomBtn.addEventListener('click', function () {
+                    if (!isFirebaseReady || !fbDb) { showToast('ソロモードで遊べます'); return; }
+                    activeRoomCode = (roomCodeInput.value || 'CAT7').trim().toUpperCase();
+                    isRoomHost = false; isOnlineGame = true;
+                    roomRef = fbDb.ref('rooms/' + activeRoomCode);
+                    roomRef.child('players/' + myPlayerId).set({ name: playerNameInput.value || 'クラウド', charId: selectedCharId });
+                    roomLobbyInfo.classList.remove('hidden');
+                    activeRoomCodeEl.textContent = activeRoomCode;
+                });
+            }
+            if (hostStartBtn) hostStartBtn.addEventListener('click', startGame);
+
+            // 初期化
+            buildCharGrid();
+            resizeCanvas();
+            requestAnimationFrame(renderPreviewLoop);
+        })();
+    </script>
+</body>
+</html>
