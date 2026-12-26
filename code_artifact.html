@@ -1,0 +1,2166 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>ヘブンリー・キャット・バスターズ</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            -webkit-touch-callout: none;
+            -webkit-user-select: none;
+            user-select: none;
+            margin: 0;
+            padding: 0;
+        }
+        html, body {
+            width: 100%;
+            height: 100dvh;
+            overflow: hidden;
+            font-family: "Hiragino Maru Gothic ProN", "Rounded Mplus 1c", system-ui, sans-serif;
+            background: linear-gradient(160deg, #fbcfe8 0%, #e0f2fe 50%, #ede9fe 100%);
+            color: #1e293b;
+        }
+        #gameCanvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            touch-action: none;
+        }
+        .hidden { display: none !important; }
+
+        /* ===== ロビー（フォートナイト風3Dロッカー） ===== */
+        #lobbyScreen {
+            position: fixed;
+            inset: 0;
+            z-index: 30;
+            display: flex;
+            align-items: flex-start;
+            justify-content: center;
+            padding: 10px;
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+            background:
+                radial-gradient(circle at 18% 18%, rgba(255,255,255,0.92) 0%, transparent 40%),
+                radial-gradient(circle at 82% 14%, rgba(251,207,232,0.88) 0%, transparent 45%),
+                radial-gradient(circle at 50% 85%, rgba(186,230,253,0.9) 0%, transparent 50%),
+                linear-gradient(170deg, #f9a8d4 0%, #bae6fd 52%, #ddd6fe 100%);
+        }
+        .locker-card {
+            width: 100%;
+            max-width: 500px;
+            margin: auto 0;
+            background: linear-gradient(165deg, rgba(255,255,255,0.9) 0%, rgba(243,232,255,0.94) 100%);
+            border: 3px solid #ffffff;
+            border-radius: 26px;
+            padding: 13px;
+            color: #3b0764;
+            box-shadow: 0 20px 50px rgba(107,33,168,0.28), inset 0 2px 0 rgba(255,255,255,0.9);
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .locker-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+        .badge-top {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 2px 10px;
+            border-radius: 999px;
+            font-size: 10px;
+            font-weight: 900;
+            color: #fff;
+            background: linear-gradient(90deg, #f59e0b, #ec4899, #8b5cf6);
+        }
+        .title-text {
+            font-size: 18px;
+            font-weight: 900;
+            margin-top: 2px;
+            background: linear-gradient(90deg, #db2777, #7e22ce, #0284c7);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .coin-box {
+            text-align: right;
+            flex-shrink: 0;
+            background: rgba(254,240,138,0.65);
+            border: 2px solid #facc15;
+            border-radius: 12px;
+            padding: 3px 9px;
+        }
+        .coin-label { font-size: 8px; color: #b45309; font-weight: 900; }
+        .coin-val { font-size: 13px; color: #92400e; font-weight: 900; }
+
+        /* 3Dプレビュー台座 */
+        .preview-stage {
+            background:
+                radial-gradient(circle at 50% 22%, rgba(255,255,255,0.95) 0%, transparent 55%),
+                radial-gradient(ellipse at 50% 90%, rgba(244,114,182,0.5) 0%, rgba(56,189,248,0.3) 45%, transparent 75%),
+                linear-gradient(180deg, #c084fc 0%, #818cf8 48%, #38bdf8 100%);
+            border: 2px solid rgba(255,255,255,0.95);
+            border-radius: 20px;
+            padding: 10px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            color: #fff;
+            box-shadow: inset 0 2px 16px rgba(255,255,255,0.45);
+        }
+        .preview-canvas-wrap {
+            position: relative;
+            width: 134px;
+            height: 134px;
+            flex-shrink: 0;
+        }
+        #previewCanvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+        #randomCharBtn {
+            position: absolute;
+            top: 0;
+            left: 0;
+            padding: 4px 8px;
+            border-radius: 999px;
+            background: rgba(15,23,42,0.45);
+            border: 1.5px solid rgba(255,255,255,0.85);
+            color: #fff;
+            font-size: 10px;
+            font-weight: 900;
+            cursor: pointer;
+        }
+        #randomCharBtn:active { transform: scale(0.92); }
+        .preview-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+        .rarity-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+        .rarity-badge {
+            padding: 2px 8px;
+            border-radius: 6px;
+            font-size: 9px;
+            font-weight: 900;
+            color: #fff;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+        }
+        .char-title { font-size: 10px; color: #fef08a; font-weight: 800; text-shadow: 0 1px 2px rgba(0,0,0,0.3); }
+        .char-name { font-size: 20px; font-weight: 900; line-height: 1.1; text-shadow: 0 2px 6px rgba(0,0,0,0.25); }
+        .stat-box {
+            background: rgba(15,23,42,0.32);
+            border: 1px solid rgba(255,255,255,0.4);
+            border-radius: 12px;
+            padding: 7px 9px;
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+        .stat-row { display: flex; align-items: center; gap: 6px; font-size: 10px; font-weight: 800; }
+        .stat-lbl { width: 46px; flex-shrink: 0; }
+        .stat-track { flex: 1; height: 7px; background: rgba(255,255,255,0.25); border-radius: 999px; overflow: hidden; }
+        .stat-fill { height: 100%; border-radius: 999px; transition: width 0.25s ease; }
+
+        /* 10キャラ選択グリッド */
+        .grid-head { display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 900; color: #6b21a8; }
+        #charGrid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 6px;
+        }
+        .char-card {
+            position: relative;
+            background: linear-gradient(180deg, #ffffff 0%, #f5f3ff 100%);
+            border: 2.5px solid #cbd5e1;
+            border-radius: 13px;
+            padding: 4px 2px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 2px;
+            cursor: pointer;
+            transition: transform 0.12s ease, box-shadow 0.12s ease;
+        }
+        .char-card:active { transform: scale(0.92); }
+        .char-card.selected {
+            transform: scale(1.06) translateY(-2px);
+            background: linear-gradient(180deg, #fef9c3 0%, #fbcfe8 100%);
+            z-index: 2;
+        }
+        .char-card canvas { width: 44px; height: 44px; display: block; pointer-events: none; }
+        .char-card-name {
+            font-size: 9px;
+            font-weight: 900;
+            color: #3b0764;
+            text-align: center;
+            width: 100%;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            pointer-events: none;
+        }
+        .check-badge {
+            display: none;
+            position: absolute;
+            top: 2px;
+            right: 2px;
+            width: 15px;
+            height: 15px;
+            border-radius: 999px;
+            background: #10b981;
+            color: #fff;
+            font-size: 9px;
+            font-weight: 900;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+        .char-card.selected .check-badge { display: flex; }
+
+        /* 名前・モード・スタート */
+        .name-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: #ffffff;
+            border: 2px solid #e9d5ff;
+            border-radius: 12px;
+            padding: 8px 12px;
+        }
+        .name-row span { font-size: 11px; font-weight: 900; color: #9333ea; white-space: nowrap; }
+        #playerNameInput {
+            flex: 1;
+            min-width: 0;
+            background: transparent;
+            border: none;
+            outline: none;
+            color: #3b0764;
+            font-size: 14px;
+            font-weight: 900;
+        }
+        .mode-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        .mode-btn {
+            padding: 10px 6px;
+            border-radius: 13px;
+            font-size: 12px;
+            font-weight: 900;
+            cursor: pointer;
+            border: 2px solid #e9d5ff;
+            background: #ffffff;
+            color: #6b21a8;
+        }
+        .mode-btn.active-versus {
+            background: linear-gradient(90deg, #f43f5e, #ec4899);
+            color: #fff;
+            border-color: #fff;
+            box-shadow: 0 6px 16px rgba(244,63,94,0.4);
+        }
+        .mode-btn.active-team {
+            background: linear-gradient(90deg, #10b981, #06b6d4);
+            color: #fff;
+            border-color: #fff;
+            box-shadow: 0 6px 16px rgba(16,185,129,0.4);
+        }
+        #startBtn {
+            width: 100%;
+            padding: 14px;
+            border-radius: 18px;
+            border: 3px solid #fff;
+            background: linear-gradient(90deg, #f59e0b, #ec4899, #8b5cf6);
+            color: #fff;
+            font-size: 19px;
+            font-weight: 900;
+            letter-spacing: 0.05em;
+            cursor: pointer;
+            box-shadow: 0 10px 24px rgba(236,72,153,0.42);
+        }
+        #startBtn:active { transform: scale(0.96); }
+
+        /* ===== ゲーム中HUD ===== */
+        #hudLayer {
+            position: fixed;
+            inset: 0;
+            z-index: 20;
+            pointer-events: none;
+        }
+        .hud-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            padding: 10px;
+            gap: 8px;
+        }
+        .glass {
+            background: rgba(255,255,255,0.88);
+            border: 2px solid rgba(255,255,255,0.96);
+            border-radius: 16px;
+            box-shadow: 0 8px 20px rgba(88,28,135,0.18);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+        }
+        .hud-left { padding: 8px 10px; min-width: 154px; }
+        .hud-name-row { display: flex; justify-content: space-between; gap: 8px; font-size: 11px; font-weight: 900; margin-bottom: 4px; }
+        .hp-track { width: 100%; height: 9px; background: #e2e8f0; border-radius: 999px; overflow: hidden; margin-bottom: 4px; }
+        #hudHpBar { height: 100%; background: linear-gradient(90deg, #34d399, #10b981); transition: width 0.1s; }
+        .hud-stats { display: flex; justify-content: space-between; font-size: 11px; font-weight: 900; }
+        .team-track { width: 100%; height: 7px; background: #d1fae5; border-radius: 999px; overflow: hidden; margin-top: 2px; }
+        #hudTeamKillsBar { height: 100%; background: linear-gradient(90deg, #10b981, #14b8a6); transition: width 0.15s; }
+        .hud-right { padding: 6px 9px; min-width: 132px; font-size: 10px; font-weight: 800; }
+        .lb-head { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #f3e8ff; padding-bottom: 3px; margin-bottom: 3px; color: #7e22ce; font-weight: 900; }
+        #muteBtn {
+            pointer-events: auto;
+            border: none;
+            background: #f3e8ff;
+            border-radius: 6px;
+            padding: 3px 6px;
+            font-size: 12px;
+            cursor: pointer;
+        }
+        #hudLeaderboard { display: flex; flex-direction: column; gap: 2px; }
+        .lb-row { display: flex; justify-content: space-between; gap: 6px; }
+        .lb-me { color: #db2777; font-weight: 900; }
+        .lb-dead { color: #94a3b8; text-decoration: line-through; }
+
+        /* クイックコメント（右側・ランキング下・縦並びでコンパクト） */
+        #teamChatBar {
+            position: fixed;
+            top: 158px;
+            right: 10px;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            gap: 6px;
+            pointer-events: auto;
+            z-index: 24;
+        }
+        .chat-btn {
+            border: 2px solid #fff;
+            border-radius: 999px;
+            padding: 5px 10px;
+            color: #fff;
+            font-size: 9px;
+            font-weight: 900;
+            cursor: pointer;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.2), inset 0 1px 2px rgba(255,255,255,0.45);
+            white-space: nowrap;
+            min-width: 72px;
+            text-align: center;
+        }
+        .chat-btn:active { transform: scale(0.92); }
+
+        #ammoWarn {
+            position: fixed;
+            bottom: 84px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(220,38,38,0.95);
+            color: #fff;
+            border: 1.5px solid #fff;
+            border-radius: 999px;
+            padding: 4px 12px;
+            font-size: 11px;
+            font-weight: 900;
+            white-space: nowrap;
+        }
+        #weaponBar {
+            position: fixed;
+            bottom: 12px;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 6px 14px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        #hudWeaponRarity { width: 12px; height: 12px; border-radius: 999px; flex-shrink: 0; }
+        #hudWeaponName { font-size: 11px; font-weight: 900; color: #1e293b; text-align: center; }
+        #hudAmmo { font-size: 12px; font-weight: 900; color: #6b21a8; text-align: center; }
+        #hudAmmo.empty { color: #dc2626; }
+
+        #toastMsg {
+            position: fixed;
+            top: 96px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(107,33,168,0.92);
+            color: #fff;
+            border-radius: 999px;
+            padding: 6px 14px;
+            font-size: 11px;
+            font-weight: 800;
+            opacity: 0;
+            transition: opacity 0.2s;
+            white-space: nowrap;
+            pointer-events: none;
+            z-index: 25;
+        }
+
+        /* ジョイスティック＆操作ボタン */
+        #joystickZone {
+            position: fixed;
+            bottom: 22px;
+            left: 18px;
+            width: 112px;
+            height: 112px;
+            border-radius: 999px;
+            background: rgba(255,255,255,0.36);
+            border: 2.5px solid rgba(255,255,255,0.88);
+            pointer-events: auto;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            touch-action: none;
+        }
+        #joystickKnob {
+            width: 48px;
+            height: 48px;
+            border-radius: 999px;
+            background: linear-gradient(135deg, #f472b6, #9333ea);
+            border: 2.5px solid #fff;
+            box-shadow: 0 6px 14px rgba(0,0,0,0.25);
+            pointer-events: none;
+        }
+        .ctrl-right {
+            position: fixed;
+            bottom: 18px;
+            right: 14px;
+            pointer-events: auto;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            gap: 8px;
+        }
+        .ctrl-sub-row { display: flex; gap: 7px; }
+        .act-btn {
+            border-radius: 999px;
+            border: 2px solid #fff;
+            color: #fff;
+            font-weight: 900;
+            cursor: pointer;
+            box-shadow: 0 6px 16px rgba(0,0,0,0.24), inset 0 2px 4px rgba(255,255,255,0.5);
+            touch-action: none;
+        }
+        .act-btn:active { transform: scale(0.92); }
+        .btn-sm { width: 50px; height: 50px; font-size: 9px; }
+        #btnSwitch { background: linear-gradient(135deg, #38bdf8, #2563eb); }
+        #btnReload { background: linear-gradient(135deg, #fbbf24, #ea580c); }
+        #btnDash { background: linear-gradient(135deg, #34d399, #0d9488); }
+        #btnShoot {
+            width: 84px;
+            height: 84px;
+            border-width: 4px;
+            font-size: 14px;
+            background: linear-gradient(135deg, #ec4899, #f43f5e, #dc2626);
+        }
+
+        /* リザルト画面 */
+        #resultScreen {
+            position: fixed;
+            inset: 0;
+            z-index: 40;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+            background: rgba(59,7,100,0.62);
+            backdrop-filter: blur(6px);
+        }
+        .result-card {
+            width: 100%;
+            max-width: 360px;
+            padding: 20px;
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        #resultTitle { font-size: 24px; font-weight: 900; color: #db2777; }
+        #resultRank { font-size: 14px; font-weight: 900; color: #6b21a8; }
+        #resultBoard {
+            background: rgba(255,255,255,0.88);
+            border-radius: 16px;
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            font-size: 13px;
+            font-weight: 800;
+        }
+        #replayBtn {
+            width: 100%;
+            padding: 13px;
+            border-radius: 16px;
+            border: 2px solid #fff;
+            background: linear-gradient(90deg, #ec4899, #9333ea);
+            color: #fff;
+            font-size: 16px;
+            font-weight: 900;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- フォートナイト風 3Dロッカー＆ロビー -->
+    <div id="lobbyScreen">
+        <div class="locker-card">
+            <div class="locker-header">
+                <div>
+                    <div class="badge-top"><span>LOCKER</span><span>•</span><span>天国の雲サバイバル</span></div>
+                    <h1 class="title-text">ヘブンリー・キャット・バスターズ</h1>
+                </div>
+                <div class="coin-box">
+                    <div class="coin-label">TOTAL COIN</div>
+                    <div id="lobbyCoinDisplay" class="coin-val">🪙 0</div>
+                </div>
+            </div>
+
+            <div class="preview-stage">
+                <div class="preview-canvas-wrap">
+                    <canvas id="previewCanvas"></canvas>
+                    <button id="randomCharBtn" type="button">🎲 ランダム</button>
+                </div>
+                <div class="preview-info">
+                    <div class="rarity-row">
+                        <span id="previewRarityBadge" class="rarity-badge">LEGEND</span>
+                        <span id="previewTitle" class="char-title">戦場の守護者</span>
+                    </div>
+                    <div id="previewName" class="char-name">黒人軍人</div>
+                    <div class="stat-box">
+                        <div class="stat-row">
+                            <span class="stat-lbl" style="color:#fef08a">HP</span>
+                            <div class="stat-track"><div id="statHpBar" class="stat-fill" style="background:linear-gradient(90deg,#34d399,#86efac);width:92%"></div></div>
+                        </div>
+                        <div class="stat-row">
+                            <span class="stat-lbl" style="color:#e0f2fe">スピード</span>
+                            <div class="stat-track"><div id="statSpdBar" class="stat-fill" style="background:linear-gradient(90deg,#38bdf8,#67e8f9);width:70%"></div></div>
+                        </div>
+                        <div class="stat-row">
+                            <span class="stat-lbl" style="color:#ffe4e6">火力</span>
+                            <div class="stat-track"><div id="statAtkBar" class="stat-fill" style="background:linear-gradient(90deg,#fb7185,#fcd34d);width:90%"></div></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div>
+                <div class="grid-head">
+                    <span>キャラクターをえらぶ (10種類)</span>
+                    <span style="font-size:10px;color:#059669;">タップで変更</span>
+                </div>
+                <div id="charGrid" style="margin-top:6px;"></div>
+            </div>
+
+            <div class="name-row">
+                <span>なまえ</span>
+                <input id="playerNameInput" type="text" maxlength="8" value="クラウド">
+            </div>
+
+            <div class="mode-row">
+                <button id="modeVersusBtn" type="button" class="mode-btn active-versus">⚔️ 対戦モード</button>
+                <button id="modeTeamBtn" type="button" class="mode-btn">🤝 チーム協力モード</button>
+            </div>
+
+            <!-- オンライン・ルームパネル（Firebase未設定でもソロは即遊べます） -->
+            <div style="background:rgba(255,255,255,0.85);border:2px solid #e9d5ff;border-radius:14px;padding:8px 10px;display:flex;flex-direction:column;gap:6px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;font-size:10px;font-weight:900;color:#6b21a8;">
+                    <span>🌐 みんなでオンライン（最大5人）</span>
+                    <span id="onlineStatus" style="color:#059669;">準備OK</span>
+                </div>
+                <div style="display:flex;gap:6px;">
+                    <input id="roomCodeInput" type="text" maxlength="6" placeholder="ルームコード (例: CAT7)" style="flex:1;min-width:0;padding:6px 8px;border:2px solid #d8b4fe;border-radius:10px;font-size:12px;font-weight:900;text-transform:uppercase;color:#3b0764;outline:none;">
+                    <button id="createRoomBtn" type="button" style="padding:6px 10px;border:none;border-radius:10px;background:linear-gradient(90deg,#8b5cf6,#ec4899);color:#fff;font-size:11px;font-weight:900;cursor:pointer;">作る</button>
+                    <button id="joinRoomBtn" type="button" style="padding:6px 10px;border:none;border-radius:10px;background:linear-gradient(90deg,#0ea5e9,#2563eb);color:#fff;font-size:11px;font-weight:900;cursor:pointer;">参加</button>
+                </div>
+                <div id="roomLobbyInfo" class="hidden" style="background:#faf5ff;border:1.5px solid #e9d5ff;border-radius:10px;padding:6px 8px;display:flex;flex-direction:column;gap:4px;">
+                    <div style="display:flex;justify-content:space-between;align-items:center;font-size:10px;font-weight:900;color:#7e22ce;">
+                        <span>ルーム: <b id="activeRoomCode" style="color:#db2777;">-</b></span>
+                        <span id="roomPlayerCount">1 / 5人</span>
+                    </div>
+                    <div id="roomPlayersList" style="display:flex;flex-wrap:wrap;gap:4px;font-size:10px;font-weight:800;"></div>
+                    <button id="hostStartBtn" type="button" class="hidden" style="width:100%;padding:7px;border:none;border-radius:10px;background:linear-gradient(90deg,#10b981,#06b6d4);color:#fff;font-size:12px;font-weight:900;cursor:pointer;">全員でスタート！</button>
+                </div>
+            </div>
+
+            <button id="startBtn" type="button">1人でスタート！（ボット）</button>
+        </div>
+    </div>
+
+    <!-- ゲーム中HUD -->
+    <div id="hudLayer" class="hidden">
+        <div class="hud-top">
+            <div class="glass hud-left">
+                <div class="hud-name-row">
+                    <span id="hudName" style="color:#6b21a8;">クラウド</span>
+                    <span id="hudTimer" style="color:#ec4899;">02:30</span>
+                </div>
+                <div class="hp-track"><div id="hudHpBar" style="width:100%"></div></div>
+                <div class="hud-stats">
+                    <span style="color:#d97706;">🪙 <span id="hudCoins">0</span></span>
+                    <span style="color:#7e22ce;">⭐ <span id="hudScore">0</span></span>
+                </div>
+                <div id="hudTeamProgressWrap" class="hidden" style="margin-top:4px;">
+                    <div style="display:flex;justify-content:space-between;font-size:10px;font-weight:900;color:#047857;">
+                        <span>チーム撃破</span>
+                        <span id="hudTeamKillsText">0 / 500</span>
+                    </div>
+                    <div class="team-track"><div id="hudTeamKillsBar" style="width:0%"></div></div>
+                </div>
+                <div style="display:flex;justify-content:space-between;font-size:10px;font-weight:800;margin-top:2px;">
+                    <span id="hudCat" style="color:#db2777;">仲間: なし</span>
+                    <span id="hudModeTag" style="color:#0284c7;">VS</span>
+                </div>
+            </div>
+
+            <div class="glass hud-right">
+                <div class="lb-head">
+                    <span>ランキング</span>
+                    <button id="muteBtn" type="button">🔊</button>
+                </div>
+                <div id="hudLeaderboard"></div>
+            </div>
+        </div>
+
+        <div id="teamChatBar" class="hidden">
+            <button type="button" class="chat-btn" data-chat="やっといたから！" style="background:linear-gradient(90deg,#f59e0b,#ea580c);">やっといたから！</button>
+            <button type="button" class="chat-btn" data-chat="ナイス！" style="background:linear-gradient(90deg,#10b981,#059669);">ナイス！</button>
+            <button type="button" class="chat-btn" data-chat="ありがとう！" style="background:linear-gradient(90deg,#ec4899,#db2777);">ありがとう！</button>
+        </div>
+
+        <div id="ammoWarn" class="hidden">弾切れ！弾薬ボックスを拾おう！</div>
+
+        <div id="weaponBar" class="glass">
+            <div id="hudWeaponRarity" style="background:#38bdf8;"></div>
+            <div>
+                <div id="hudWeaponName">アサルトライフル</div>
+                <div id="hudAmmo">80 / 480</div>
+            </div>
+        </div>
+
+        <div id="toastMsg"></div>
+
+        <div id="joystickZone"><div id="joystickKnob"></div></div>
+
+        <div class="ctrl-right">
+            <div class="ctrl-sub-row">
+                <button id="btnSwitch" type="button" class="act-btn btn-sm">切替</button>
+                <button id="btnReload" type="button" class="act-btn btn-sm">リロード</button>
+                <button id="btnDash" type="button" class="act-btn btn-sm">ダッシュ</button>
+            </div>
+            <button id="btnShoot" type="button" class="act-btn">うて！</button>
+        </div>
+    </div>
+
+    <!-- リザルト画面 -->
+    <div id="resultScreen" class="hidden">
+        <div class="glass result-card">
+            <div id="resultTitle">ゲーム終了！</div>
+            <div id="resultRank">1位！</div>
+            <div id="resultBoard"></div>
+            <button id="replayBtn" type="button">ロッカーにもどる</button>
+        </div>
+    </div>
+
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+    <script>
+        (function () {
+            'use strict';
+
+            // ===== Firebase設定（ここに自分のFirebaseの値を貼ると実通信が有効になります） =====
+            var FIREBASE_CONFIG = {
+                apiKey: "YOUR_API_KEY",
+                authDomain: "YOUR_PROJECT.firebaseapp.com",
+                databaseURL: "https://YOUR_PROJECT-default-rtdb.firebaseio.com",
+                projectId: "YOUR_PROJECT",
+                storageBucket: "YOUR_PROJECT.appspot.com",
+                messagingSenderId: "YOUR_SENDER_ID",
+                appId: "YOUR_APP_ID"
+            };
+
+            var fbDb = null;
+            var isFirebaseReady = false;
+            try {
+                if (window.firebase && FIREBASE_CONFIG.apiKey && FIREBASE_CONFIG.apiKey !== 'YOUR_API_KEY') {
+                    if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+                    fbDb = firebase.database();
+                    isFirebaseReady = true;
+                }
+            } catch (e) {
+                console.warn('Firebase init skipped:', e);
+            }
+
+            var myPlayerId = 'p_' + Math.random().toString(36).slice(2, 9);
+            var activeRoomCode = '';
+            var isRoomHost = false;
+            var isOnlineGame = false;
+            var roomRef = null;
+            var syncTimer = 0;
+            var remotePlayersData = {};
+            var onlineStatusEl = document.getElementById('onlineStatus');
+            var roomCodeInput = document.getElementById('roomCodeInput');
+            var createRoomBtn = document.getElementById('createRoomBtn');
+            var joinRoomBtn = document.getElementById('joinRoomBtn');
+            var roomLobbyInfo = document.getElementById('roomLobbyInfo');
+            var activeRoomCodeEl = document.getElementById('activeRoomCode');
+            var roomPlayerCountEl = document.getElementById('roomPlayerCount');
+            var roomPlayersListEl = document.getElementById('roomPlayersList');
+            var hostStartBtn = document.getElementById('hostStartBtn');
+
+            if (onlineStatusEl) {
+                onlineStatusEl.textContent = isFirebaseReady ? 'オンラインOK' : 'ソロ専用(設定待ち)';
+                onlineStatusEl.style.color = isFirebaseReady ? '#059669' : '#d97706';
+            }
+
+            var WORLD_SIZE = 2200;
+            var GAME_DURATION = 150;
+            var TEAM_KILL_GOAL = 500;
+            var BOT_NAMES = ['みるく', 'そら', 'もも', 'りぼん'];
+
+            var CHAR_DEFS = [
+                { id: 'soldier', name: '黒人軍人', title: '戦場の守護者', rarity: 'LEGEND', rarityColor: '#f59e0b', hpStat: 92, spdStat: 70, atkStat: 90, skin: '#5c3824', hair: '#1c1917', outfit: '#3f6212', accent: '#1a2e05', weapon: 'ar' },
+                { id: 'angel', name: '天使', title: '光の翼', rarity: 'LEGEND', rarityColor: '#f59e0b', hpStat: 85, spdStat: 88, atkStat: 78, skin: '#fde2d0', hair: '#fef08a', outfit: '#f8fafc', accent: '#7dd3fc', weapon: 'sr' },
+                { id: 'gothloli', name: 'ゴスロリ', title: '闇夜のプリンセス', rarity: 'EPIC', rarityColor: '#a855f7', hpStat: 74, spdStat: 82, atkStat: 86, skin: '#fff1f2', hair: '#18181b', outfit: '#111827', accent: '#ec4899', weapon: 'sg' },
+                { id: 'ninja', name: '忍者', title: '紅蓮の影', rarity: 'EPIC', rarityColor: '#a855f7', hpStat: 72, spdStat: 98, atkStat: 85, skin: '#f5d0b5', hair: '#0f172a', outfit: '#1e1b4b', accent: '#ef4444', weapon: 'smg' },
+                { id: 'nurse', name: 'ナース', title: '天使の処方箋', rarity: 'RARE', rarityColor: '#3b82f6', hpStat: 96, spdStat: 75, atkStat: 68, skin: '#fce3d4', hair: '#78350f', outfit: '#ffffff', accent: '#fb7185', weapon: 'ar' },
+                { id: 'kigurumi', name: '着ぐるみ', title: 'モコモコ怪獣', rarity: 'RARE', rarityColor: '#3b82f6', hpStat: 90, spdStat: 76, atkStat: 75, skin: '#fde68a', hair: '#92400e', outfit: '#fb923c', accent: '#fff7ed', weapon: 'rl' },
+                { id: 'scream', name: 'スクリーム', title: '絶叫の亡霊', rarity: 'EPIC', rarityColor: '#a855f7', hpStat: 80, spdStat: 86, atkStat: 92, skin: '#f8fafc', hair: '#09090b', outfit: '#0f172a', accent: '#475569', weapon: 'sr' },
+                { id: 'devil', name: '悪魔', title: '深紅の契約者', rarity: 'LEGEND', rarityColor: '#f59e0b', hpStat: 88, spdStat: 84, atkStat: 96, skin: '#fca5a5', hair: '#450a0a', outfit: '#7f1d1d', accent: '#dc2626', weapon: 'rl' },
+                { id: 'chef', name: 'コックさん', title: '三ツ星ストライカー', rarity: 'RARE', rarityColor: '#3b82f6', hpStat: 84, spdStat: 74, atkStat: 80, skin: '#fcd5b5', hair: '#451a03', outfit: '#f8fafc', accent: '#dc2626', weapon: 'sg' },
+                { id: 'student', name: '小学生', title: '元気いっぱい勇者', rarity: 'UNCOMMON', rarityColor: '#22c55e', hpStat: 78, spdStat: 92, atkStat: 76, skin: '#fde2d0', hair: '#292524', outfit: '#3b82f6', accent: '#facc15', weapon: 'smg' }
+            ];
+
+            var RARITIES = [
+                { id: 'common', name: 'コモン', color: '#9ca3af', mult: 1.0 },
+                { id: 'uncommon', name: 'アンコモン', color: '#22c55e', mult: 1.2 },
+                { id: 'rare', name: 'レア', color: '#3b82f6', mult: 1.4 },
+                { id: 'epic', name: 'エピック', color: '#a855f7', mult: 1.65 },
+                { id: 'legend', name: 'レジェンド', color: '#f59e0b', mult: 2.0 }
+            ];
+
+            var WEAPON_TYPES = [
+                { id: 'ar', name: 'アサルトライフル', dmg: 18, rate: 0.065, speed: 800, mag: 80, reload: 0.72, spread: 0.075, pellets: 1, range: 640, splash: 0, color: '#38bdf8' },
+                { id: 'smg', name: 'サブマシンガン', dmg: 12, rate: 0.04, speed: 740, mag: 120, reload: 0.62, spread: 0.14, pellets: 1, range: 480, splash: 0, color: '#22c55e' },
+                { id: 'sg', name: 'ショットガン', dmg: 13, rate: 0.28, speed: 640, mag: 18, reload: 0.85, spread: 0.28, pellets: 6, range: 320, splash: 0, color: '#f97316' },
+                { id: 'sr', name: 'スナイパーライフル', dmg: 82, rate: 0.42, speed: 1180, mag: 15, reload: 0.95, spread: 0.015, pellets: 1, range: 960, splash: 0, color: '#a855f7' },
+                { id: 'rl', name: 'ロケットランチャー', dmg: 98, rate: 0.48, speed: 540, mag: 8, reload: 1.05, spread: 0.025, pellets: 1, range: 720, splash: 98, color: '#ef4444' }
+            ];
+
+            var PET_DEFS = [
+                { id: 'karin', name: 'カリン', kind: 'cat', desc: 'HP回復', color: '#f472b6', eye: '#be185d' },
+                { id: 'leon', name: 'レオン', kind: 'cat', desc: '星弾攻撃', color: '#fb923c', eye: '#9a3412' },
+                { id: 'hime', name: 'ヒメ', kind: 'cat', desc: '速度＆運UP', color: '#f9a8d4', eye: '#7e22ce' },
+                { id: 'komugi', name: 'コムギ', kind: 'dog', desc: 'スタン＆磁石', color: '#fbbf24', eye: '#78350f' }
+            ];
+
+            function el(id) { return document.getElementById(id); }
+            var canvas = el('gameCanvas');
+            var ctx = canvas.getContext('2d');
+            var previewCanvas = el('previewCanvas');
+            var pCtx = previewCanvas.getContext('2d');
+
+            var lobbyScreen = el('lobbyScreen');
+            var hudLayer = el('hudLayer');
+            var resultScreen = el('resultScreen');
+            var charGrid = el('charGrid');
+            var lobbyCoinDisplay = el('lobbyCoinDisplay');
+            var previewRarityBadge = el('previewRarityBadge');
+            var previewTitle = el('previewTitle');
+            var previewName = el('previewName');
+            var statHpBar = el('statHpBar');
+            var statSpdBar = el('statSpdBar');
+            var statAtkBar = el('statAtkBar');
+            var randomCharBtn = el('randomCharBtn');
+            var playerNameInput = el('playerNameInput');
+            var modeVersusBtn = el('modeVersusBtn');
+            var modeTeamBtn = el('modeTeamBtn');
+            var startBtn = el('startBtn');
+            var replayBtn = el('replayBtn');
+            var toastMsg = el('toastMsg');
+
+            var hudName = el('hudName');
+            var hudTimer = el('hudTimer');
+            var hudHpBar = el('hudHpBar');
+            var hudCoins = el('hudCoins');
+            var hudScore = el('hudScore');
+            var hudTeamProgressWrap = el('hudTeamProgressWrap');
+            var hudTeamKillsText = el('hudTeamKillsText');
+            var hudTeamKillsBar = el('hudTeamKillsBar');
+            var hudCat = el('hudCat');
+            var hudModeTag = el('hudModeTag');
+            var hudLeaderboard = el('hudLeaderboard');
+            var hudWeaponRarity = el('hudWeaponRarity');
+            var hudWeaponName = el('hudWeaponName');
+            var hudAmmo = el('hudAmmo');
+            var ammoWarn = el('ammoWarn');
+            var muteBtn = el('muteBtn');
+            var teamChatBar = el('teamChatBar');
+            var joystickZone = el('joystickZone');
+            var joystickKnob = el('joystickKnob');
+            var btnShoot = el('btnShoot');
+            var btnSwitch = el('btnSwitch');
+            var btnReload = el('btnReload');
+            var btnDash = el('btnDash');
+
+            function rand(min, max) { return Math.random() * (max - min) + min; }
+            function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
+            function dist(ax, ay, bx, by) { return Math.hypot(bx - ax, by - ay); }
+
+            // ===== Web Audio API 効果音 =====
+            var audioCtx = null;
+            var isMuted = false;
+            var coinCombo = 0;
+            var lastCoinTime = 0;
+
+            function unlockAudio() {
+                try {
+                    if (!audioCtx) {
+                        var AC = window.AudioContext || window.webkitAudioContext;
+                        if (AC) audioCtx = new AC();
+                    }
+                    if (audioCtx && audioCtx.state === 'suspended') {
+                        audioCtx.resume().catch(function () {});
+                    }
+                } catch (e) {}
+            }
+
+            function playTone(freq, endFreq, dur, type, vol) {
+                if (isMuted || !audioCtx) return;
+                try {
+                    var now = audioCtx.currentTime;
+                    var osc = audioCtx.createOscillator();
+                    var gain = audioCtx.createGain();
+                    osc.type = type || 'sine';
+                    osc.frequency.setValueAtTime(freq, now);
+                    if (endFreq && endFreq !== freq) {
+                        osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + dur);
+                    }
+                    gain.gain.setValueAtTime(vol || 0.12, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(now);
+                    osc.stop(now + dur + 0.02);
+                } catch (e) {}
+            }
+
+            function playNoise(dur, freq, vol) {
+                if (isMuted || !audioCtx) return;
+                try {
+                    var now = audioCtx.currentTime;
+                    var bufferSize = Math.max(1, Math.floor(audioCtx.sampleRate * dur));
+                    var buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+                    var data = buffer.getChannelData(0);
+                    for (var i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+                    var src = audioCtx.createBufferSource();
+                    src.buffer = buffer;
+                    var filter = audioCtx.createBiquadFilter();
+                    filter.type = 'bandpass';
+                    filter.frequency.setValueAtTime(freq || 900, now);
+                    var gain = audioCtx.createGain();
+                    gain.gain.setValueAtTime(vol || 0.12, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+                    src.connect(filter);
+                    filter.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    src.start(now);
+                    src.stop(now + dur + 0.02);
+                } catch (e) {}
+            }
+
+            function sfxSelect() {
+                playTone(660, 880, 0.07, 'triangle', 0.1);
+                setTimeout(function () { playTone(990, 1220, 0.08, 'sine', 0.08); }, 45);
+            }
+            function sfxCoin() {
+                var nowMs = performance.now();
+                if (nowMs - lastCoinTime < 650) coinCombo = Math.min(coinCombo + 1, 8);
+                else coinCombo = 0;
+                lastCoinTime = nowMs;
+                var p = 1 + coinCombo * 0.06;
+                playTone(987 * p, 1318 * p, 0.09, 'triangle', 0.14);
+                setTimeout(function () { playTone(1568 * p, 1760 * p, 0.14, 'sine', 0.11); }, 55);
+            }
+            function sfxShoot(weaponId) {
+                var j = rand(0.94, 1.06);
+                if (weaponId === 'sr') { playTone(230 * j, 60, 0.16, 'sawtooth', 0.11); playNoise(0.14, 720, 0.12); }
+                else if (weaponId === 'sg') { playTone(175 * j, 52, 0.12, 'square', 0.10); playNoise(0.11, 520, 0.13); }
+                else if (weaponId === 'rl') { playTone(140 * j, 42, 0.24, 'sawtooth', 0.13); playNoise(0.22, 340, 0.14); }
+                else if (weaponId === 'smg') { playTone(520 * j, 190, 0.035, 'triangle', 0.06); playNoise(0.03, 1800, 0.05); }
+                else { playTone(360 * j, 120, 0.045, 'sawtooth', 0.065); playNoise(0.04, 1400, 0.06); }
+            }
+            function sfxReload() {
+                playTone(420, 260, 0.06, 'square', 0.08);
+                setTimeout(function () { playTone(620, 820, 0.08, 'triangle', 0.09); }, 110);
+            }
+            function sfxAmmoPickup() {
+                playTone(330, 520, 0.07, 'square', 0.09);
+                setTimeout(function () { playTone(520, 740, 0.09, 'triangle', 0.1); }, 70);
+            }
+            function sfxDrink() {
+                playTone(280, 460, 0.08, 'sine', 0.11);
+                setTimeout(function () { playTone(460, 660, 0.09, 'sine', 0.11); }, 85);
+                setTimeout(function () { playTone(1046, 1568, 0.18, 'triangle', 0.1); }, 170);
+            }
+            function sfxZombieKill(isBoss) {
+                if (isBoss) { playTone(190, 45, 0.4, 'sawtooth', 0.16); playNoise(0.38, 350, 0.18); }
+                else { playTone(210, 70, 0.12, 'triangle', 0.08); }
+            }
+            function sfxVictory() {
+                playTone(523, 659, 0.14, 'triangle', 0.14);
+                setTimeout(function () { playTone(659, 784, 0.14, 'triangle', 0.14); }, 120);
+                setTimeout(function () { playTone(784, 1046, 0.28, 'sine', 0.16); }, 240);
+            }
+            function sfxMeow() {
+                if (isMuted || !audioCtx) return;
+                try {
+                    var now = audioCtx.currentTime;
+                    var osc = audioCtx.createOscillator();
+                    var gain = audioCtx.createGain();
+                    osc.type = 'triangle';
+                    var base = rand(520, 680);
+                    osc.frequency.setValueAtTime(base * 0.85, now);
+                    osc.frequency.exponentialRampToValueAtTime(base * 1.48, now + 0.10);
+                    osc.frequency.exponentialRampToValueAtTime(base * 0.90, now + 0.34);
+                    gain.gain.setValueAtTime(0.001, now);
+                    gain.gain.linearRampToValueAtTime(0.14, now + 0.05);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.38);
+                } catch (e) {}
+            }
+            function sfxBark() {
+                if (isMuted || !audioCtx) return;
+                try {
+                    var now = audioCtx.currentTime;
+                    var osc = audioCtx.createOscillator();
+                    var gain = audioCtx.createGain();
+                    osc.type = 'sawtooth';
+                    var base = rand(360, 440);
+                    osc.frequency.setValueAtTime(base, now);
+                    osc.frequency.exponentialRampToValueAtTime(base * 0.52, now + 0.11);
+                    var filter = audioCtx.createBiquadFilter();
+                    filter.type = 'bandpass';
+                    filter.frequency.setValueAtTime(900, now);
+                    gain.gain.setValueAtTime(0.001, now);
+                    gain.gain.linearRampToValueAtTime(0.16, now + 0.02);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+                    osc.connect(filter);
+                    filter.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.16);
+                } catch (e) {}
+            }
+            function sfxHurt() { playTone(180, 75, 0.16, 'sawtooth', 0.14); }
+
+            var toastTimer = 0;
+            function showToast(text) {
+                toastMsg.textContent = text;
+                toastMsg.style.opacity = '1';
+                toastTimer = 2.1;
+            }
+
+            function resizeCanvas() {
+                canvas.width = window.innerWidth;
+                canvas.height = window.innerHeight;
+                var dpr = Math.min(window.devicePixelRatio || 1, 2);
+                var rect = previewCanvas.getBoundingClientRect();
+                if (rect.width > 0 && rect.height > 0) {
+                    previewCanvas.width = rect.width * dpr;
+                    previewCanvas.height = rect.height * dpr;
+                    pCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                }
+            }
+            window.addEventListener('resize', resizeCanvas);
+
+            // ===== リアル武器描画 =====
+            function drawWeaponGraphic(tCtx, weaponId, x, y, scale) {
+                tCtx.save();
+                tCtx.translate(x, y);
+                tCtx.scale(scale, scale);
+                var bodyGrad = tCtx.createLinearGradient(0, -4, 0, 4);
+                bodyGrad.addColorStop(0, '#e2e8f0');
+                bodyGrad.addColorStop(0.45, '#334155');
+                bodyGrad.addColorStop(1, '#0f172a');
+
+                if (weaponId === 'ar') {
+                    tCtx.fillStyle = '#1e293b'; tCtx.fillRect(-5, -2.5, 7, 5);
+                    tCtx.fillStyle = bodyGrad; tCtx.fillRect(1, -3.5, 17, 7);
+                    tCtx.fillStyle = '#0f172a'; tCtx.fillRect(18, -1.5, 10, 3);
+                    tCtx.fillStyle = '#475569'; tCtx.fillRect(8, 3, 4, 5.5);
+                } else if (weaponId === 'sg') {
+                    tCtx.fillStyle = '#78350f'; tCtx.fillRect(-5, -2.5, 9, 5);
+                    tCtx.fillStyle = bodyGrad; tCtx.fillRect(4, -3.2, 16, 6.4);
+                    tCtx.fillStyle = '#92400e'; tCtx.fillRect(9, 2.2, 7.5, 2.8);
+                } else if (weaponId === 'sr') {
+                    tCtx.fillStyle = '#1e293b'; tCtx.fillRect(-6, -2.5, 9, 5);
+                    tCtx.fillStyle = bodyGrad; tCtx.fillRect(3, -2.8, 14, 5.6);
+                    tCtx.fillStyle = '#0f172a'; tCtx.fillRect(17, -1.2, 16, 2.4);
+                    tCtx.fillStyle = '#38bdf8'; tCtx.fillRect(6, -6.2, 9, 2.6);
+                } else if (weaponId === 'rl') {
+                    tCtx.fillStyle = '#3f6212'; tCtx.fillRect(-5, -4.8, 26, 9.6);
+                    tCtx.fillStyle = '#ef4444';
+                    tCtx.beginPath(); tCtx.moveTo(21, -4.4); tCtx.lineTo(28, 0); tCtx.lineTo(21, 4.4); tCtx.closePath(); tCtx.fill();
+                } else {
+                    tCtx.fillStyle = bodyGrad; tCtx.fillRect(0, -3.2, 13, 6.4);
+                    tCtx.fillStyle = '#0f172a'; tCtx.fillRect(13, -1.5, 6, 3);
+                    tCtx.fillRect(4, 3, 3, 5);
+                }
+                tCtx.restore();
+            }
+
+            // ===== 3D風ヒーロー描画 (drawHero3D) =====
+            function drawHero3D(tCtx, charDef, x, y, r, angle, anim, mode, weaponId) {
+                var scale = r / 20;
+                var time = anim || 0;
+                var wId = weaponId || charDef.weapon || 'ar';
+                tCtx.save();
+                tCtx.translate(x, y);
+                tCtx.scale(scale, scale);
+
+                if (mode === 'portrait') {
+                    var breath = Math.sin(time * 2.6) * 1.8;
+                    tCtx.rotate(Math.sin(time * 1.5) * 0.03);
+
+                    if (charDef.id === 'angel') {
+                        var flap = Math.sin(time * 3.0) * 5;
+                        tCtx.fillStyle = '#ffffff'; tCtx.strokeStyle = '#bae6fd'; tCtx.lineWidth = 1.6;
+                        tCtx.beginPath(); tCtx.moveTo(-8, -10); tCtx.quadraticCurveTo(-50, -38 + flap, -44, 8); tCtx.quadraticCurveTo(-26, 12, -8, 6); tCtx.fill(); tCtx.stroke();
+                        tCtx.beginPath(); tCtx.moveTo(8, -10); tCtx.quadraticCurveTo(50, -38 + flap, 44, 8); tCtx.quadraticCurveTo(26, 12, 8, 6); tCtx.fill(); tCtx.stroke();
+                    } else if (charDef.id === 'devil') {
+                        tCtx.fillStyle = '#450a0a'; tCtx.strokeStyle = '#ef4444'; tCtx.lineWidth = 1.5;
+                        tCtx.beginPath(); tCtx.moveTo(-8, -8); tCtx.lineTo(-40, -24); tCtx.lineTo(-30, 6); tCtx.lineTo(-10, 4); tCtx.fill(); tCtx.stroke();
+                        tCtx.beginPath(); tCtx.moveTo(8, -8); tCtx.lineTo(40, -24); tCtx.lineTo(30, 6); tCtx.lineTo(10, 4); tCtx.fill(); tCtx.stroke();
+                    } else if (charDef.id === 'student') {
+                        tCtx.fillStyle = '#dc2626'; tCtx.fillRect(-25, -14 + breath, 50, 34);
+                    } else if (charDef.id === 'ninja') {
+                        tCtx.fillStyle = '#ef4444';
+                        tCtx.beginPath(); tCtx.moveTo(-14, -4 + breath); tCtx.quadraticCurveTo(-36, 4 + Math.sin(time * 4) * 5, -32, 18); tCtx.lineTo(-22, 18); tCtx.quadraticCurveTo(-22, 6, -8, 4 + breath); tCtx.fill();
+                    }
+
+                    // 脚・靴
+                    tCtx.fillStyle = charDef.id === 'angel' ? '#e2e8f0' : '#1e293b';
+                    tCtx.fillRect(-14, 22, 11, 18); tCtx.fillRect(3, 22, 11, 18);
+                    tCtx.fillStyle = charDef.id === 'student' ? '#ef4444' : '#0f172a';
+                    tCtx.fillRect(-16, 36, 14, 7); tCtx.fillRect(2, 36, 14, 7);
+
+                    // 胴体
+                    var sw = charDef.id === 'soldier' ? 23 : 20;
+                    var tGrad = tCtx.createLinearGradient(-sw, -12, sw, 24);
+                    tGrad.addColorStop(0, charDef.outfit); tGrad.addColorStop(1, charDef.accent);
+                    tCtx.fillStyle = tGrad; tCtx.strokeStyle = 'rgba(255,255,255,0.6)'; tCtx.lineWidth = 1.6;
+                    tCtx.fillRect(-sw, -12 + breath, sw * 2, 35); tCtx.strokeRect(-sw, -12 + breath, sw * 2, 35);
+
+                    if (charDef.id === 'soldier') {
+                        tCtx.fillStyle = '#1a2e05'; tCtx.fillRect(-16, -2 + breath, 32, 16);
+                    } else if (charDef.id === 'gothloli') {
+                        tCtx.fillStyle = '#ec4899'; tCtx.fillRect(-sw, 17 + breath, sw * 2, 6);
+                        tCtx.beginPath(); tCtx.moveTo(0, -4 + breath); tCtx.lineTo(-8, -10 + breath); tCtx.lineTo(-8, 2 + breath); tCtx.fill();
+                        tCtx.beginPath(); tCtx.moveTo(0, -4 + breath); tCtx.lineTo(8, -10 + breath); tCtx.lineTo(8, 2 + breath); tCtx.fill();
+                    }
+
+                    drawWeaponGraphic(tCtx, wId, 6, 8 + breath, 0.95);
+
+                    // 頭
+                    var headY = -28 + breath;
+                    var hGrad = tCtx.createRadialGradient(-5, headY - 6, 2, 0, headY, 20);
+                    hGrad.addColorStop(0, '#fff7ed'); hGrad.addColorStop(0.35, charDef.skin); hGrad.addColorStop(1, 'rgba(0,0,0,0.28)');
+                    tCtx.fillStyle = hGrad;
+                    tCtx.beginPath(); tCtx.arc(0, headY, 18, 0, Math.PI * 2); tCtx.fill();
+                    tCtx.strokeStyle = 'rgba(255,255,255,0.65)'; tCtx.lineWidth = 1.6; tCtx.stroke();
+
+                    // 顔パーツ
+                    if (charDef.id === 'scream') {
+                        tCtx.fillStyle = '#09090b';
+                        tCtx.beginPath(); tCtx.ellipse(-6, headY - 3, 4, 5.5, 0.2, 0, Math.PI * 2); tCtx.ellipse(6, headY - 3, 4, 5.5, -0.2, 0, Math.PI * 2); tCtx.fill();
+                        tCtx.beginPath(); tCtx.ellipse(0, headY + 9, 4.5, 7, 0, 0, Math.PI * 2); tCtx.fill();
+                    } else if (charDef.id === 'ninja') {
+                        tCtx.fillStyle = '#0f172a';
+                        tCtx.beginPath(); tCtx.arc(0, headY + 3, 17.5, 0.08, Math.PI - 0.08); tCtx.fill();
+                        tCtx.fillStyle = '#f8fafc';
+                        tCtx.fillRect(-10, headY - 5, 7, 3); tCtx.fillRect(3, headY - 5, 7, 3);
+                    } else {
+                        tCtx.fillStyle = charDef.id === 'gothloli' ? '#e11d48' : (charDef.id === 'devil' ? '#facc15' : '#1e293b');
+                        tCtx.beginPath(); tCtx.arc(-6, headY + 1, 3, 0, Math.PI * 2); tCtx.arc(6, headY + 1, 3, 0, Math.PI * 2); tCtx.fill();
+                        tCtx.fillStyle = '#fff';
+                        tCtx.beginPath(); tCtx.arc(-5, headY - 0.5, 1.2, 0, Math.PI * 2); tCtx.arc(7, headY - 0.5, 1.2, 0, Math.PI * 2); tCtx.fill();
+                        tCtx.fillStyle = 'rgba(244,114,182,0.45)';
+                        tCtx.beginPath(); tCtx.ellipse(-10, headY + 6, 3, 1.8, 0, 0, Math.PI * 2); tCtx.ellipse(10, headY + 6, 3, 1.8, 0, 0, Math.PI * 2); tCtx.fill();
+                    }
+
+                    // 固有 headgear
+                    if (charDef.id === 'soldier') {
+                        tCtx.fillStyle = '#365314'; tCtx.beginPath(); tCtx.arc(0, headY - 5, 19.5, Math.PI, 0); tCtx.fill();
+                    } else if (charDef.id === 'angel') {
+                        tCtx.strokeStyle = '#facc15'; tCtx.lineWidth = 3.5;
+                        tCtx.beginPath(); tCtx.ellipse(0, headY - 25, 14, 4, 0, 0, Math.PI * 2); tCtx.stroke();
+                    } else if (charDef.id === 'gothloli') {
+                        tCtx.fillStyle = '#ec4899'; tCtx.fillRect(-14, headY - 22, 28, 7);
+                    } else if (charDef.id === 'nurse') {
+                        tCtx.fillStyle = '#fff'; tCtx.fillRect(-13, headY - 25, 26, 12);
+                        tCtx.fillStyle = '#f43f5e'; tCtx.fillRect(-2, headY - 23, 4, 8); tCtx.fillRect(-4, headY - 21, 8, 4);
+                    } else if (charDef.id === 'kigurumi') {
+                        tCtx.fillStyle = '#fb923c';
+                        tCtx.beginPath(); tCtx.arc(-14, headY - 16, 7.5, 0, Math.PI * 2); tCtx.arc(14, headY - 16, 7.5, 0, Math.PI * 2); tCtx.fill();
+                        tCtx.fillStyle = '#fff7ed';
+                        tCtx.beginPath(); tCtx.arc(-14, headY - 16, 4, 0, Math.PI * 2); tCtx.arc(14, headY - 16, 4, 0, Math.PI * 2); tCtx.fill();
+                    } else if (charDef.id === 'devil') {
+                        tCtx.fillStyle = '#ef4444';
+                        tCtx.beginPath(); tCtx.moveTo(-10, headY - 14); tCtx.lineTo(-17, headY - 30); tCtx.lineTo(-3, headY - 17); tCtx.fill();
+                        tCtx.beginPath(); tCtx.moveTo(10, headY - 14); tCtx.lineTo(17, headY - 30); tCtx.lineTo(3, headY - 17); tCtx.fill();
+                    } else if (charDef.id === 'chef') {
+                        tCtx.fillStyle = '#fff';
+                        tCtx.beginPath(); tCtx.arc(-7, headY - 27, 10, 0, Math.PI * 2); tCtx.arc(7, headY - 27, 10, 0, Math.PI * 2); tCtx.arc(0, headY - 32, 11, 0, Math.PI * 2); tCtx.fill();
+                    } else if (charDef.id === 'student') {
+                        tCtx.fillStyle = '#facc15'; tCtx.beginPath(); tCtx.arc(0, headY - 4, 19, Math.PI, 0); tCtx.fill();
+                    }
+                    tCtx.restore();
+                    return;
+                }
+
+                // 見下ろし（ゲーム内）
+                tCtx.rotate(angle);
+                tCtx.fillStyle = 'rgba(88,28,135,0.26)';
+                tCtx.beginPath(); tCtx.ellipse(-4, 6, 17, 20, 0, 0, Math.PI * 2); tCtx.fill();
+
+                if (charDef.id === 'angel') {
+                    tCtx.fillStyle = '#fff';
+                    tCtx.beginPath(); tCtx.ellipse(-11, -16, 13, 6.5, -0.35, 0, Math.PI * 2); tCtx.fill();
+                    tCtx.beginPath(); tCtx.ellipse(-11, 16, 13, 6.5, 0.35, 0, Math.PI * 2); tCtx.fill();
+                } else if (charDef.id === 'devil') {
+                    tCtx.fillStyle = '#581c87';
+                    tCtx.beginPath(); tCtx.moveTo(-6, -10); tCtx.lineTo(-22, -22); tCtx.lineTo(-14, -5); tCtx.fill();
+                    tCtx.beginPath(); tCtx.moveTo(-6, 10); tCtx.lineTo(-22, 22); tCtx.lineTo(-14, 5); tCtx.fill();
+                } else if (charDef.id === 'student') {
+                    tCtx.fillStyle = '#ef4444'; tCtx.fillRect(-18, -10, 11, 20);
+                } else if (charDef.id === 'ninja') {
+                    tCtx.fillStyle = '#ef4444'; tCtx.fillRect(-20, -4, 12, 8);
+                }
+
+                var bGrad = tCtx.createRadialGradient(-4, -5, 2, 0, 0, 20);
+                bGrad.addColorStop(0, '#fff'); bGrad.addColorStop(0.3, charDef.outfit); bGrad.addColorStop(1, charDef.accent);
+                tCtx.fillStyle = bGrad;
+                tCtx.beginPath(); tCtx.ellipse(0, 0, 14.5, 19, 0, 0, Math.PI * 2); tCtx.fill();
+                tCtx.strokeStyle = 'rgba(255,255,255,0.85)'; tCtx.lineWidth = 2; tCtx.stroke();
+
+                drawWeaponGraphic(tCtx, wId, 10, 6, 1.0);
+
+                var hdGrad = tCtx.createRadialGradient(5, -4, 1.5, 2, 0, 13.5);
+                hdGrad.addColorStop(0, '#fff7ed'); hdGrad.addColorStop(0.35, charDef.skin); hdGrad.addColorStop(1, 'rgba(0,0,0,0.3)');
+                tCtx.fillStyle = hdGrad;
+                tCtx.beginPath(); tCtx.arc(2, 0, 13, 0, Math.PI * 2); tCtx.fill();
+                tCtx.strokeStyle = 'rgba(255,255,255,0.9)'; tCtx.lineWidth = 1.6; tCtx.stroke();
+
+                tCtx.fillStyle = charDef.id === 'scream' ? '#09090b' : '#1e293b';
+                tCtx.beginPath(); tCtx.arc(7.5, -4.2, 2.1, 0, Math.PI * 2); tCtx.arc(7.5, 4.2, 2.1, 0, Math.PI * 2); tCtx.fill();
+                tCtx.restore();
+            }
+
+            // ===== 3D風の可愛い猫＆犬イラスト =====
+            function drawPet3D(tCtx, pet, x, y, scale, time) {
+                if (!pet) return;
+                var isDog = pet.kind === 'dog';
+                var bob = Math.sin(time * 5.2 + (isDog ? 1 : 0)) * 2.2;
+                tCtx.save();
+                tCtx.translate(x, y + bob);
+                tCtx.scale(scale, scale);
+
+                tCtx.fillStyle = 'rgba(88,28,135,0.22)';
+                tCtx.beginPath(); tCtx.ellipse(0, 11 - bob * 0.4, 11, 4.5, 0, 0, Math.PI * 2); tCtx.fill();
+
+                if (isDog) {
+                    // コムギ（柴犬）
+                    var wag = Math.sin(time * 12) * 0.45;
+                    tCtx.save(); tCtx.translate(-8, 3); tCtx.rotate(-0.8 + wag);
+                    tCtx.fillStyle = '#d97706'; tCtx.beginPath(); tCtx.ellipse(-5, 0, 6, 3.2, 0, 0, Math.PI * 2); tCtx.fill();
+                    tCtx.restore();
+
+                    tCtx.fillStyle = '#b45309'; tCtx.strokeStyle = '#fff'; tCtx.lineWidth = 1.4;
+                    tCtx.beginPath(); tCtx.ellipse(-10, -7, 5, 8.5, 0.4, 0, Math.PI * 2); tCtx.fill(); tCtx.stroke();
+                    tCtx.beginPath(); tCtx.ellipse(10, -7, 5, 8.5, -0.4, 0, Math.PI * 2); tCtx.fill(); tCtx.stroke();
+
+                    var dGrad = tCtx.createRadialGradient(-4, -5, 2, 0, 0, 13);
+                    dGrad.addColorStop(0, '#fef3c7'); dGrad.addColorStop(0.45, '#fbbf24'); dGrad.addColorStop(1, '#d97706');
+                    tCtx.fillStyle = dGrad; tCtx.strokeStyle = '#fff'; tCtx.lineWidth = 1.8;
+                    tCtx.beginPath(); tCtx.arc(0, 0, 12, 0, Math.PI * 2); tCtx.fill(); tCtx.stroke();
+
+                    tCtx.fillStyle = '#fffbeb'; tCtx.beginPath(); tCtx.ellipse(0, 4.5, 7, 5, 0, 0, Math.PI * 2); tCtx.fill();
+                    tCtx.fillStyle = 'rgba(251,113,133,0.45)';
+                    tCtx.beginPath(); tCtx.ellipse(-7, 2.5, 2.6, 1.7, 0, 0, Math.PI * 2); tCtx.ellipse(7, 2.5, 2.6, 1.7, 0, 0, Math.PI * 2); tCtx.fill();
+
+                    tCtx.fillStyle = '#451a03';
+                    tCtx.beginPath(); tCtx.arc(-4.5, -1.8, 2.2, 0, Math.PI * 2); tCtx.arc(4.5, -1.8, 2.2, 0, Math.PI * 2); tCtx.fill();
+                    tCtx.fillStyle = '#fff';
+                    tCtx.beginPath(); tCtx.arc(-3.8, -2.6, 0.9, 0, Math.PI * 2); tCtx.arc(5.2, -2.6, 0.9, 0, Math.PI * 2); tCtx.fill();
+
+                    tCtx.fillStyle = '#1f2937'; tCtx.beginPath(); tCtx.ellipse(0, 2.6, 2.4, 1.7, 0, 0, Math.PI * 2); tCtx.fill();
+                    tCtx.fillStyle = '#fb7185'; tCtx.beginPath(); tCtx.arc(0, 6.2, 1.8, 0, Math.PI); tCtx.fill();
+                    tCtx.fillStyle = 'rgba(255,255,255,0.45)'; tCtx.beginPath(); tCtx.ellipse(-4, -8, 3.5, 1.5, -0.4, 0, Math.PI * 2); tCtx.fill();
+                } else {
+                    // カリン・レオン・ヒメ（猫）
+                    var sw = Math.sin(time * 7) * 0.35;
+                    tCtx.save(); tCtx.translate(8, 5); tCtx.rotate(0.5 + sw);
+                    tCtx.strokeStyle = pet.color; tCtx.lineWidth = 4; tCtx.lineCap = 'round';
+                    tCtx.beginPath(); tCtx.moveTo(0, 0); tCtx.quadraticCurveTo(6, -6, 9, -2); tCtx.stroke();
+                    tCtx.restore();
+
+                    tCtx.fillStyle = pet.color; tCtx.strokeStyle = '#fff'; tCtx.lineWidth = 1.6;
+                    tCtx.beginPath(); tCtx.moveTo(-10, -4); tCtx.lineTo(-12, -16); tCtx.lineTo(-2, -10); tCtx.closePath(); tCtx.fill(); tCtx.stroke();
+                    tCtx.beginPath(); tCtx.moveTo(10, -4); tCtx.lineTo(12, -16); tCtx.lineTo(2, -10); tCtx.closePath(); tCtx.fill(); tCtx.stroke();
+
+                    tCtx.fillStyle = '#fbcfe8';
+                    tCtx.beginPath(); tCtx.moveTo(-8.5, -6); tCtx.lineTo(-9.5, -13); tCtx.lineTo(-4, -9.5); tCtx.closePath(); tCtx.fill();
+                    tCtx.beginPath(); tCtx.moveTo(8.5, -6); tCtx.lineTo(9.5, -13); tCtx.lineTo(4, -9.5); tCtx.closePath(); tCtx.fill();
+
+                    var cGrad = tCtx.createRadialGradient(-4, -5, 2, 0, 0, 13);
+                    cGrad.addColorStop(0, '#ffffff'); cGrad.addColorStop(0.45, pet.color); cGrad.addColorStop(1, pet.eye);
+                    tCtx.fillStyle = cGrad; tCtx.strokeStyle = '#fff'; tCtx.lineWidth = 1.8;
+                    tCtx.beginPath(); tCtx.ellipse(0, 0, 12.5, 11, 0, 0, Math.PI * 2); tCtx.fill(); tCtx.stroke();
+
+                    tCtx.fillStyle = 'rgba(244,114,182,0.5)';
+                    tCtx.beginPath(); tCtx.ellipse(-7, 3, 2.5, 1.5, 0, 0, Math.PI * 2); tCtx.ellipse(7, 3, 2.5, 1.5, 0, 0, Math.PI * 2); tCtx.fill();
+
+                    tCtx.fillStyle = pet.eye;
+                    tCtx.beginPath(); tCtx.arc(-4.6, -1.2, 2.4, 0, Math.PI * 2); tCtx.arc(4.6, -1.2, 2.4, 0, Math.PI * 2); tCtx.fill();
+                    tCtx.fillStyle = '#fff';
+                    tCtx.beginPath(); tCtx.arc(-3.8, -2.1, 1.0, 0, Math.PI * 2); tCtx.arc(5.4, -2.1, 1.0, 0, Math.PI * 2); tCtx.fill();
+
+                    tCtx.fillStyle = '#fda4af'; tCtx.beginPath(); tCtx.moveTo(-1.8, 1.6); tCtx.lineTo(1.8, 1.6); tCtx.lineTo(0, 3.6); tCtx.closePath(); tCtx.fill();
+                    tCtx.strokeStyle = '#fff'; tCtx.lineWidth = 1.2;
+                    tCtx.beginPath(); tCtx.moveTo(0, 3.6); tCtx.quadraticCurveTo(-2, 5.5, -3.5, 4.2); tCtx.moveTo(0, 3.6); tCtx.quadraticCurveTo(2, 5.5, 3.5, 4.2); tCtx.stroke();
+
+                    tCtx.strokeStyle = 'rgba(255,255,255,0.85)'; tCtx.lineWidth = 1;
+                    tCtx.beginPath();
+                    tCtx.moveTo(-9, 1.5); tCtx.lineTo(-15, 0.5); tCtx.moveTo(-9, 3.5); tCtx.lineTo(-15, 4.2);
+                    tCtx.moveTo(9, 1.5); tCtx.lineTo(15, 0.5); tCtx.moveTo(9, 3.5); tCtx.lineTo(15, 4.2);
+                    tCtx.stroke();
+                    tCtx.fillStyle = 'rgba(255,255,255,0.5)'; tCtx.beginPath(); tCtx.ellipse(-4, -7.2, 3.6, 1.4, -0.35, 0, Math.PI * 2); tCtx.fill();
+                }
+                tCtx.restore();
+            }
+
+            // ===== 気持ち悪いゾンビ描画 =====
+            function drawZombie(z) {
+                var t = performance.now() * 0.008 + z.animPhase;
+                ctx.save();
+                ctx.translate(z.x, z.y);
+                ctx.rotate(z.angle || 0);
+
+                if (z.stun > 0) {
+                    ctx.strokeStyle = '#facc15'; ctx.lineWidth = 3;
+                    ctx.beginPath(); ctx.arc(0, 0, z.radius + 7, 0, Math.PI * 2); ctx.stroke();
+                }
+
+                if (z.type === 'dog') {
+                    // ゾンビ犬（4本足ダッシュ）
+                    var run = Math.sin(t * 2.2) * 5;
+                    ctx.strokeStyle = '#365314'; ctx.lineWidth = 3.5;
+                    ctx.beginPath(); ctx.moveTo(-8, -6); ctx.lineTo(-12 + run, -12); ctx.moveTo(-8, 6); ctx.lineTo(-12 - run, 12);
+                    ctx.moveTo(6, -6); ctx.lineTo(10 - run, -12); ctx.moveTo(6, 6); ctx.lineTo(10 + run, 12); ctx.stroke();
+                    ctx.fillStyle = z.hitFlash > 0 ? '#fecaca' : z.bodyColor;
+                    ctx.beginPath(); ctx.ellipse(0, 0, 15, 9, 0, 0, Math.PI * 2); ctx.fill();
+                    ctx.strokeStyle = '#ecfccb'; ctx.lineWidth = 1.2;
+                    ctx.beginPath(); ctx.moveTo(-3, -6); ctx.lineTo(-3, 6); ctx.moveTo(2, -6); ctx.lineTo(2, 6); ctx.stroke();
+                    ctx.fillStyle = z.eyeColor; ctx.beginPath(); ctx.arc(10, -3.5, 2.2, 0, Math.PI * 2); ctx.arc(10, 3.5, 2.2, 0, Math.PI * 2); ctx.fill();
+                    ctx.fillStyle = '#dc2626'; ctx.beginPath(); ctx.arc(15, 0, 2.5, 0, Math.PI * 2); ctx.fill();
+                } else if (z.type === 'crow') {
+                    // ゾンビカラス（羽ばたく翼）
+                    var wing = Math.sin(t * 3.0) * 10;
+                    ctx.fillStyle = z.hitFlash > 0 ? '#fecaca' : '#1e1b4b';
+                    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-8, -20 + wing); ctx.lineTo(-16, -6); ctx.closePath(); ctx.fill();
+                    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-8, 20 - wing); ctx.lineTo(-16, 6); ctx.closePath(); ctx.fill();
+                    ctx.fillStyle = z.hitFlash > 0 ? '#fecaca' : z.bodyColor;
+                    ctx.beginPath(); ctx.ellipse(0, 0, 12, 7, 0, 0, Math.PI * 2); ctx.fill();
+                    ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.moveTo(11, -3); ctx.lineTo(19, 0); ctx.lineTo(11, 3); ctx.fill();
+                    ctx.fillStyle = z.eyeColor; ctx.beginPath(); ctx.arc(8, -2.5, 2, 0, Math.PI * 2); ctx.arc(8, 2.5, 2, 0, Math.PI * 2); ctx.fill();
+                } else if (z.type === 'crawler') {
+                    // 手足がついた気持ち悪い這いずりクリーチャー（3つ目）
+                    var wiggle = Math.sin(t * 1.8) * 6;
+                    ctx.strokeStyle = '#a21caf'; ctx.lineWidth = 4; ctx.lineCap = 'round';
+                    ctx.beginPath();
+                    ctx.moveTo(6, -8); ctx.quadraticCurveTo(18, -18 + wiggle, 28, -10);
+                    ctx.moveTo(6, 8); ctx.quadraticCurveTo(18, 18 - wiggle, 28, 10);
+                    ctx.moveTo(-8, -8); ctx.quadraticCurveTo(-20, -16 - wiggle, -26, -8);
+                    ctx.moveTo(-8, 8); ctx.quadraticCurveTo(-20, 16 + wiggle, -26, 8);
+                    ctx.stroke();
+                    ctx.fillStyle = z.hitFlash > 0 ? '#fecaca' : z.bodyColor;
+                    ctx.beginPath(); ctx.ellipse(0, 0, 18, 14, 0, 0, Math.PI * 2); ctx.fill();
+                    ctx.fillStyle = z.eyeColor;
+                    ctx.beginPath(); ctx.arc(8, -5, 3.2, 0, Math.PI * 2); ctx.arc(8, 5, 3.2, 0, Math.PI * 2); ctx.arc(12, 0, 2.6, 0, Math.PI * 2); ctx.fill();
+                } else {
+                    // 通常・速い・タンク・王冠ボスゾンビ
+                    var r = z.radius;
+                    ctx.fillStyle = z.hitFlash > 0 ? '#fecaca' : z.bodyColor;
+                    ctx.strokeStyle = '#14532d'; ctx.lineWidth = 2.2;
+                    // 突き出た腕
+                    ctx.beginPath(); ctx.ellipse(r * 0.72, -r * 0.55, r * 0.5, r * 0.24, 0.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+                    ctx.beginPath(); ctx.ellipse(r * 0.72, r * 0.55, r * 0.5, r * 0.24, -0.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+                    // 本体
+                    ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+                    // 血のり＆目
+                    ctx.fillStyle = '#dc2626';
+                    ctx.beginPath(); ctx.arc(r * 0.2, r * 0.2, r * 0.22, 0, Math.PI * 2); ctx.fill();
+                    ctx.fillStyle = z.eyeColor;
+                    ctx.beginPath(); ctx.arc(r * 0.38, -r * 0.3, r * 0.2, 0, Math.PI * 2); ctx.arc(r * 0.38, r * 0.3, r * 0.2, 0, Math.PI * 2); ctx.fill();
+
+                    if (z.type === 'boss') {
+                        ctx.fillStyle = '#facc15'; ctx.strokeStyle = '#b45309'; ctx.lineWidth = 1.5;
+                        ctx.beginPath(); ctx.moveTo(-14, -r + 4); ctx.lineTo(-10, -r - 12); ctx.lineTo(0, -r - 4); ctx.lineTo(10, -r - 12); ctx.lineTo(14, -r + 4); ctx.closePath(); ctx.fill(); ctx.stroke();
+                    }
+                }
+                ctx.restore();
+
+                // HPバー（ボス＆タンク＆ダメージ時）
+                if (z.type === 'boss' || z.type === 'tank' || z.hp < z.maxHp) {
+                    var bw = z.radius * 2;
+                    ctx.fillStyle = 'rgba(0,0,0,0.45)';
+                    ctx.fillRect(z.x - bw / 2, z.y - z.radius - 12, bw, 5);
+                    ctx.fillStyle = z.type === 'boss' ? '#c084fc' : '#ef4444';
+                    ctx.fillRect(z.x - bw / 2, z.y - z.radius - 12, bw * clamp(z.hp / z.maxHp, 0, 1), 5);
+                }
+            }
+
+            // ===== ロッカーUI =====
+            var selectedCharId = 'soldier';
+            var totalCoins = 0;
+            var previewBounce = 0;
+            var previewParticles = [];
+            var gameRunning = false;
+
+            function burstPreviewParticles(color) {
+                for (var i = 0; i < 18; i++) {
+                    var a = Math.random() * Math.PI * 2;
+                    var s = rand(35, 110);
+                    previewParticles.push({ x: 67, y: 74, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 20, life: 0.7, maxLife: 0.7, color: color, r: rand(2.5, 4.5) });
+                }
+            }
+
+            function updatePreviewUI() {
+                var cdef = CHAR_DEFS.find(function (c) { return c.id === selectedCharId; }) || CHAR_DEFS[0];
+                previewRarityBadge.textContent = cdef.rarity;
+                previewRarityBadge.style.backgroundColor = cdef.rarityColor;
+                previewTitle.textContent = cdef.title;
+                previewName.textContent = cdef.name;
+                statHpBar.style.width = cdef.hpStat + '%';
+                statSpdBar.style.width = cdef.spdStat + '%';
+                statAtkBar.style.width = cdef.atkStat + '%';
+                lobbyCoinDisplay.textContent = '🪙 ' + totalCoins;
+
+                var cards = charGrid.querySelectorAll('.char-card');
+                for (var i = 0; i < cards.length; i++) {
+                    var card = cards[i];
+                    var isSel = card.dataset.id === selectedCharId;
+                    card.classList.toggle('selected', isSel);
+                    var ch = CHAR_DEFS.find(function (x) { return x.id === card.dataset.id; });
+                    card.style.borderColor = isSel ? '#ec4899' : ch.rarityColor;
+                    card.style.boxShadow = isSel ? '0 0 12px ' + ch.rarityColor : 'none';
+                }
+            }
+
+            function buildCharGrid() {
+                charGrid.innerHTML = '';
+                for (var i = 0; i < CHAR_DEFS.length; i++) {
+                    (function (c) {
+                        var card = document.createElement('button');
+                        card.type = 'button';
+                        card.dataset.id = c.id;
+                        card.className = 'char-card';
+                        card.style.borderColor = c.rarityColor;
+
+                        var mini = document.createElement('canvas');
+                        mini.width = 76; mini.height = 76;
+                        var mCtx = mini.getContext('2d');
+                        drawHero3D(mCtx, c, 38, 49, 14, 0, 0, 'portrait', c.weapon);
+
+                        var label = document.createElement('div');
+                        label.className = 'char-card-name';
+                        label.textContent = c.name;
+
+                        var check = document.createElement('div');
+                        check.className = 'check-badge';
+                        check.textContent = '✓';
+
+                        card.appendChild(check);
+                        card.appendChild(mini);
+                        card.appendChild(label);
+                        card.addEventListener('click', function () {
+                            unlockAudio();
+                            sfxSelect();
+                            selectedCharId = c.id;
+                            previewBounce = 1.0;
+                            burstPreviewParticles(c.rarityColor);
+                            updatePreviewUI();
+                        });
+                        charGrid.appendChild(card);
+                    })(CHAR_DEFS[i]);
+                }
+                updatePreviewUI();
+            }
+
+            randomCharBtn.addEventListener('click', function () {
+                unlockAudio();
+                sfxSelect();
+                var pick = CHAR_DEFS[Math.floor(Math.random() * CHAR_DEFS.length)];
+                selectedCharId = pick.id;
+                previewBounce = 1.0;
+                burstPreviewParticles(pick.rarityColor);
+                updatePreviewUI();
+            });
+
+            function renderPreviewLoop(now) {
+                if (gameRunning) return;
+                var w = previewCanvas.clientWidth || 134;
+                var h = previewCanvas.clientHeight || 134;
+                pCtx.clearRect(0, 0, w, h);
+                var t = now * 0.001;
+                var cdef = CHAR_DEFS.find(function (c) { return c.id === selectedCharId; }) || CHAR_DEFS[0];
+
+                var spot = pCtx.createLinearGradient(w / 2, 0, w / 2, h);
+                spot.addColorStop(0, 'rgba(255,255,255,0.4)');
+                spot.addColorStop(1, 'rgba(255,255,255,0)');
+                pCtx.fillStyle = spot;
+                pCtx.beginPath(); pCtx.moveTo(w * 0.22, 0); pCtx.lineTo(w * 0.78, 0); pCtx.lineTo(w * 0.96, h * 0.92); pCtx.lineTo(w * 0.04, h * 0.92); pCtx.closePath(); pCtx.fill();
+
+                var cx = w / 2, cy = h * 0.85;
+                pCtx.fillStyle = 'rgba(255,255,255,0.75)';
+                pCtx.strokeStyle = cdef.rarityColor;
+                pCtx.lineWidth = 3.5;
+                pCtx.beginPath(); pCtx.ellipse(cx, cy, w * 0.36, h * 0.1, 0, 0, Math.PI * 2); pCtx.fill(); pCtx.stroke();
+
+                if (previewBounce > 0) previewBounce = Math.max(0, previewBounce - 0.055);
+                var rScale = 21.5 + Math.sin(previewBounce * Math.PI) * 4;
+                drawHero3D(pCtx, cdef, cx, h * 0.56 - Math.sin(previewBounce * Math.PI) * 9, rScale, 0, t, 'portrait', cdef.weapon);
+
+                for (var i = previewParticles.length - 1; i >= 0; i--) {
+                    var pt = previewParticles[i];
+                    pt.x += pt.vx * 0.016; pt.y += pt.vy * 0.016; pt.life -= 0.016;
+                    if (pt.life <= 0) { previewParticles.splice(i, 1); continue; }
+                    pCtx.globalAlpha = clamp(pt.life / pt.maxLife, 0, 1);
+                    pCtx.fillStyle = pt.color;
+                    pCtx.beginPath(); pCtx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2); pCtx.fill();
+                }
+                pCtx.globalAlpha = 1;
+                requestAnimationFrame(renderPreviewLoop);
+            }
+
+            // ===== ゲーム状態 =====
+            var gameMode = 'versus';
+            var teamKills = 0;
+            var teamClearAchieved = false;
+            var timeRemaining = GAME_DURATION;
+            var players = [], zombies = [], bullets = [], coins = [], potions = [], ammoBoxes = [], loot = [], petCircles = [], particles = [], petals = [], clouds = [];
+            var spawnZombieTimer = 0, spawnLootTimer = 0, spawnPotionTimer = 0, spawnAmmoTimer = 0;
+            var camX = WORLD_SIZE / 2, camY = WORLD_SIZE / 2;
+            var joyInput = { x: 0, y: 0 }, keys = {}, isShooting = false, mouseAim = { active: false, x: 0, y: 0 }, lastTime = 0;
+
+            function makeWeapon(typeIdx, rarityIdx) {
+                var wt = WEAPON_TYPES[typeIdx != null ? typeIdx : Math.floor(Math.random() * WEAPON_TYPES.length)];
+                var r = RARITIES[rarityIdx != null ? rarityIdx : Math.floor(Math.random() * RARITIES.length)];
+                return {
+                    id: wt.id, name: wt.name, rarity: r,
+                    dmg: Math.round(wt.dmg * r.mult), rate: wt.rate, speed: wt.speed,
+                    mag: wt.mag, ammo: wt.mag, reserve: wt.mag * 6, maxReserve: wt.mag * 12,
+                    reload: wt.reload, spread: wt.spread, pellets: wt.pellets, range: wt.range, splash: wt.splash, color: wt.color
+                };
+            }
+
+            function spawnParticles(x, y, color, count, speed) {
+                for (var i = 0; i < count; i++) {
+                    var a = Math.random() * Math.PI * 2;
+                    var s = rand(speed * 0.3, speed);
+                    particles.push({ x: x, y: y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: rand(0.22, 0.52), maxLife: 0.52, color: color, r: rand(2.5, 5.5) });
+                }
+            }
+            function spawnCoin(x, y, value) { coins.push({ x: clamp(x, 60, WORLD_SIZE - 60), y: clamp(y, 60, WORLD_SIZE - 60), value: value || 1, phase: rand(0, Math.PI * 2) }); }
+            function spawnPotion(x, y) { potions.push({ x: clamp(x, 80, WORLD_SIZE - 80), y: clamp(y, 80, WORLD_SIZE - 80), heal: 45, phase: rand(0, Math.PI * 2) }); }
+            function spawnAmmoBox(x, y) { ammoBoxes.push({ x: clamp(x, 70, WORLD_SIZE - 70), y: clamp(y, 70, WORLD_SIZE - 70), phase: rand(0, Math.PI * 2) }); }
+            function spawnLoot() { loot.push({ x: rand(140, WORLD_SIZE - 140), y: rand(140, WORLD_SIZE - 140), weapon: makeWeapon(), phase: rand(0, Math.PI * 2) }); }
+
+            function spawnZombie() {
+                var side = Math.floor(Math.random() * 4);
+                var x = rand(90, WORLD_SIZE - 90), y = rand(90, WORLD_SIZE - 90);
+                if (side === 0) y = 85; else if (side === 1) y = WORLD_SIZE - 85; else if (side === 2) x = 85; else x = WORLD_SIZE - 85;
+                var roll = Math.random();
+                var zDef;
+                if (roll < 0.045) zDef = { type: 'boss', radius: 34, hp: 310, speed: 62, dmg: 26, score: 400, color: '#581c87', eye: '#f43f5e' };
+                else if (roll < 0.16) zDef = { type: 'tank', radius: 24, hp: 120, speed: 74, dmg: 16, score: 140, color: '#3f6212', eye: '#fde047' };
+                else if (roll < 0.32) zDef = { type: 'dog', radius: 14, hp: 28, speed: 185, dmg: 9, score: 60, color: '#4d7c0f', eye: '#ef4444' };
+                else if (roll < 0.46) zDef = { type: 'crow', radius: 12, hp: 22, speed: 198, dmg: 7, score: 55, color: '#1e1b4b', eye: '#f43f5e' };
+                else if (roll < 0.60) zDef = { type: 'crawler', radius: 18, hp: 58, speed: 124, dmg: 12, score: 85, color: '#701a75', eye: '#a3e635' };
+                else if (roll < 0.78) zDef = { type: 'fast', radius: 13, hp: 26, speed: 158, dmg: 7, score: 45, color: '#84cc16', eye: '#fb923c' };
+                else zDef = { type: 'normal', radius: 16, hp: 40, speed: 110, dmg: 9, score: 50, color: '#65a30d', eye: '#7f1d1d' };
+                zombies.push({
+                    x: x, y: y, type: zDef.type, radius: zDef.radius, hp: zDef.hp, maxHp: zDef.hp,
+                    speed: zDef.speed, dmg: zDef.dmg, score: zDef.score, bodyColor: zDef.color, eyeColor: zDef.eye,
+                    hitFlash: 0, stun: 0, animPhase: rand(0, Math.PI * 2), angle: 0
+                });
+            }
+
+            function initWorld() {
+                clouds = []; petals = []; petCircles = [];
+                zombies = []; bullets = []; coins = []; potions = []; ammoBoxes = []; loot = []; particles = [];
+                for (var i = 0; i < 46; i++) clouds.push({ x: rand(0, WORLD_SIZE), y: rand(0, WORLD_SIZE), r: rand(65, 155) });
+                var petalColors = ['#fbcfe8', '#fef08a', '#bae6fd', '#ddd6fe'];
+                for (var j = 0; j < 70; j++) petals.push({ x: rand(0, WORLD_SIZE), y: rand(0, WORLD_SIZE), vx: rand(12, 28), vy: rand(8, 22), s: rand(3, 6), c: petalColors[Math.floor(Math.random() * 4)] });
+                var spots = [[WORLD_SIZE * 0.25, WORLD_SIZE * 0.28], [WORLD_SIZE * 0.75, WORLD_SIZE * 0.28], [WORLD_SIZE * 0.25, WORLD_SIZE * 0.72], [WORLD_SIZE * 0.75, WORLD_SIZE * 0.72]];
+                for (var k = 0; k < PET_DEFS.length; k++) petCircles.push({ x: spots[k][0], y: spots[k][1], pet: PET_DEFS[k], cd: 0 });
+            }
+
+            function startGame() {
+                unlockAudio();
+                sfxSelect();
+                initWorld();
+                teamKills = 0;
+                teamClearAchieved = false;
+                hudModeTag.textContent = gameMode === 'team' ? 'TEAM' : 'VS';
+                hudTeamProgressWrap.classList.toggle('hidden', gameMode !== 'team');
+                teamChatBar.classList.remove('hidden');
+
+                lobbyScreen.classList.add('hidden');
+                resultScreen.classList.add('hidden');
+                hudLayer.classList.remove('hidden');
+                resizeCanvas();
+
+                var myName = (playerNameInput.value || 'クラウド').trim().slice(0, 8);
+                var myChar = CHAR_DEFS.find(function (c) { return c.id === selectedCharId; }) || CHAR_DEFS[0];
+
+                players = [{
+                    id: 'me', name: myName, isBot: false, charDef: myChar,
+                    x: WORLD_SIZE / 2, y: WORLD_SIZE / 2, angle: 0,
+                    hp: 120, maxHp: 120, alive: true, score: 0, coins: 0,
+                    weapons: [makeWeapon(0, 1), makeWeapon(2, 0)], weaponIdx: 0,
+                    fireCd: 0, reloadTimer: 0, dashCd: 0, dashTimer: 0, hurtCd: 0,
+                    pet: null, petTimer: 0, chatText: '', chatTimer: 0
+                }];
+
+                for (var i = 0; i < BOT_NAMES.length; i++) {
+                    players.push({
+                        id: 'bot_' + i, name: BOT_NAMES[i], isBot: true, charDef: CHAR_DEFS[(i + 1) % CHAR_DEFS.length],
+                        x: WORLD_SIZE / 2 + rand(-220, 220), y: WORLD_SIZE / 2 + rand(-220, 220), angle: 0,
+                        hp: 110, maxHp: 110, alive: true, score: 0, coins: 0,
+                        weapons: [makeWeapon(i % 3, 1)], weaponIdx: 0,
+                        fireCd: 0, reloadTimer: 0, dashCd: 0, dashTimer: 0, hurtCd: 0,
+                        pet: null, petTimer: 0, chatText: '', chatTimer: 0
+                    });
+                }
+
+                for (var l = 0; l < 10; l++) spawnLoot();
+                for (var c = 0; c < 42; c++) spawnCoin(rand(150, WORLD_SIZE - 150), rand(150, WORLD_SIZE - 150), Math.random() < 0.25 ? 5 : 1);
+                for (var p = 0; p < 3; p++) spawnPotion(rand(240, WORLD_SIZE - 240), rand(240, WORLD_SIZE - 240));
+                for (var a = 0; a < 9; a++) spawnAmmoBox(rand(200, WORLD_SIZE - 200), rand(200, WORLD_SIZE - 200));
+                for (var z = 0; z < 28; z++) spawnZombie();
+
+                camX = WORLD_SIZE / 2;
+                camY = WORLD_SIZE / 2;
+                timeRemaining = GAME_DURATION;
+                gameRunning = true;
+                lastTime = performance.now();
+                requestAnimationFrame(gameLoop);
+            }
+
+            function startReload(p) {
+                var w = p.weapons[p.weaponIdx];
+                if (p.reloadTimer > 0 || w.ammo >= w.mag || w.reserve <= 0) return;
+                p.reloadTimer = w.reload;
+                if (!p.isBot) sfxReload();
+            }
+
+            function tryShoot(p) {
+                if (p.fireCd > 0 || p.reloadTimer > 0) return;
+                var w = p.weapons[p.weaponIdx];
+                if (w.ammo <= 0) {
+                    if (w.reserve > 0) startReload(p);
+                    else if (!p.isBot) { showToast('弾切れ！弾薬ボックスを拾おう！'); p.fireCd = 0.45; }
+                    return;
+                }
+                w.ammo--; p.fireCd = w.rate;
+                if (!p.isBot) sfxShoot(w.id);
+                spawnParticles(p.x + Math.cos(p.angle) * 24, p.y + Math.sin(p.angle) * 24, '#fef08a', w.id === 'sg' ? 5 : 2, 130);
+                for (var i = 0; i < w.pellets; i++) {
+                    var a = p.angle + rand(-w.spread, w.spread);
+                    bullets.push({ ownerId: p.id, x: p.x + Math.cos(a) * 20, y: p.y + Math.sin(a) * 20, vx: Math.cos(a) * w.speed, vy: Math.sin(a) * w.speed, dmg: w.dmg, color: w.color, splash: w.splash, life: w.range / w.speed, isPet: false });
+                }
+                if (w.ammo === 0 && w.reserve > 0) startReload(p);
+            }
+
+            function damageZombie(idx, dmg, ownerId) {
+                var z = zombies[idx];
+                if (!z) return;
+                z.hp -= dmg; z.hitFlash = 0.1;
+                if (z.hp <= 0) {
+                    var p = players.find(function (pl) { return pl.id === ownerId; });
+                    if (p) p.score += z.score;
+                    if (ownerId === 'me') sfxZombieKill(z.type === 'boss');
+                    if (gameMode === 'team') {
+                        teamKills++;
+                        if (isOnlineGame && roomRef) {
+                            try { roomRef.child('teamKills').transaction(function (v) { return (v || 0) + 1; }); } catch (e) {}
+                        }
+                        if (teamKills >= TEAM_KILL_GOAL && !teamClearAchieved) {
+                            teamClearAchieved = true;
+                            sfxVictory();
+                        }
+                    }
+                    var dropCount = z.type === 'boss' ? 16 : (z.type === 'tank' ? 8 : 3);
+                    var coinVal = z.type === 'boss' ? 10 : (z.type === 'tank' ? 5 : 1);
+                    for (var c = 0; c < dropCount; c++) spawnCoin(z.x + rand(-36, 36), z.y + rand(-36, 36), coinVal);
+                    if (Math.random() < (z.type === 'boss' ? 1.0 : 0.06)) spawnPotion(z.x + rand(-20, 20), z.y + rand(-20, 20));
+                    if (Math.random() < (z.type === 'boss' ? 1.0 : (z.type === 'tank' ? 0.6 : 0.3))) spawnAmmoBox(z.x + rand(-28, 28), z.y + rand(-28, 28));
+                    spawnParticles(z.x, z.y, z.type === 'boss' ? '#a855f7' : '#dc2626', z.type === 'boss' ? 28 : 14, 190);
+                    zombies.splice(idx, 1);
+                }
+            }
+
+            function getLeaderboard() {
+                return players.slice().sort(function (a, b) {
+                    if (a.alive !== b.alive) return a.alive ? -1 : 1;
+                    return b.score - a.score;
+                });
+            }
+
+            function updateHUD() {
+                var me = players[0];
+                if (!me) return;
+                hudName.textContent = me.name;
+                var m = Math.floor(Math.max(0, timeRemaining) / 60);
+                var s = Math.floor(Math.max(0, timeRemaining) % 60);
+                hudTimer.textContent = (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+                hudHpBar.style.width = clamp((me.hp / me.maxHp) * 100, 0, 100) + '%';
+                hudCoins.textContent = me.coins;
+                hudScore.textContent = me.score;
+                hudCat.textContent = '仲間: ' + (me.pet ? me.pet.name : 'なし');
+                if (gameMode === 'team') {
+                    hudTeamKillsText.textContent = teamKills + ' / ' + TEAM_KILL_GOAL;
+                    hudTeamKillsBar.style.width = clamp((teamKills / TEAM_KILL_GOAL) * 100, 0, 100) + '%';
+                }
+                var w = me.weapons[me.weaponIdx];
+                hudWeaponRarity.style.backgroundColor = w.rarity.color;
+                hudWeaponName.textContent = w.rarity.name + ' ' + w.name;
+                hudAmmo.textContent = me.reloadTimer > 0 ? 'リロード中...' : (w.ammo + ' / ' + w.reserve);
+                hudAmmo.classList.toggle('empty', w.ammo === 0 && w.reserve === 0);
+                ammoWarn.classList.toggle('hidden', !(w.ammo === 0 && w.reserve === 0));
+
+                var sorted = getLeaderboard();
+                hudLeaderboard.innerHTML = sorted.map(function (pl, idx) {
+                    var cls = pl.id === 'me' ? 'lb-me' : (!pl.alive ? 'lb-dead' : '');
+                    return '<div class="lb-row ' + cls + '"><span>' + (idx + 1) + '. ' + pl.name + '</span><span>' + (pl.alive ? pl.score : '脱落') + '</span></div>';
+                }).join('');
+            }
+
+            function update(dt) {
+                if (toastTimer > 0) { toastTimer -= dt; if (toastTimer <= 0) toastMsg.style.opacity = '0'; }
+                if (teamClearAchieved) { endGame(); return; }
+                timeRemaining -= dt;
+                if (timeRemaining <= 0) { endGame(); return; }
+
+                // オンライン座標＆ステータス同期（約10回/秒）
+                if (isOnlineGame && roomRef && players[0]) {
+                    syncTimer += dt;
+                    if (syncTimer >= 0.1) {
+                        syncTimer = 0;
+                        var meSync = players[0];
+                        try {
+                            roomRef.child('players/' + myPlayerId).update({
+                                x: Math.round(meSync.x),
+                                y: Math.round(meSync.y),
+                                angle: Number(meSync.angle.toFixed(2)),
+                                hp: Math.round(meSync.hp),
+                                alive: meSync.alive,
+                                score: meSync.score,
+                                coins: meSync.coins,
+                                weaponId: meSync.weapons[meSync.weaponIdx].id,
+                                chatText: meSync.chatTimer > 0 ? meSync.chatText : '',
+                                ts: Date.now()
+                            });
+                        } catch (e) {}
+                    }
+                }
+
+                // 弾丸更新＆当たり判定
+                for (var bi = bullets.length - 1; bi >= 0; bi--) {
+                    var b = bullets[bi];
+                    b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
+                    if (b.life <= 0) { bullets.splice(bi, 1); continue; }
+                    var hit = false;
+                    for (var zi = zombies.length - 1; zi >= 0; zi--) {
+                        var z = zombies[zi];
+                        if (dist(b.x, b.y, z.x, z.y) < z.radius + 6) {
+                            if (b.splash > 0) {
+                                spawnParticles(b.x, b.y, '#f97316', 18, 220);
+                                for (var sj = zombies.length - 1; sj >= 0; sj--) {
+                                    if (dist(b.x, b.y, zombies[sj].x, zombies[sj].y) < b.splash) damageZombie(sj, b.dmg, b.ownerId);
+                                }
+                            } else {
+                                damageZombie(zi, b.dmg, b.ownerId);
+                            }
+                            hit = true;
+                            break;
+                        }
+                    }
+                    if (hit) bullets.splice(bi, 1);
+                }
+
+                // ゾンビ移動＆攻撃（復活なし）
+                for (var zj = zombies.length - 1; zj >= 0; zj--) {
+                    var zo = zombies[zj];
+                    if (zo.hitFlash > 0) zo.hitFlash -= dt;
+                    if (zo.stun > 0) { zo.stun -= dt; continue; }
+                    var target = null, td = 9999;
+                    for (var pp = 0; pp < players.length; pp++) {
+                        if (!players[pp].alive) continue;
+                        var dp = dist(zo.x, zo.y, players[pp].x, players[pp].y);
+                        if (dp < td) { td = dp; target = players[pp]; }
+                    }
+                    if (target) {
+                        zo.angle = Math.atan2(target.y - zo.y, target.x - zo.x);
+                        zo.x += Math.cos(zo.angle) * zo.speed * dt;
+                        zo.y += Math.sin(zo.angle) * zo.speed * dt;
+                        if (td < zo.radius + 17 && target.hurtCd <= 0) {
+                            target.hp -= zo.dmg;
+                            target.hurtCd = 0.65;
+                            spawnParticles(target.x, target.y, '#ef4444', 8, 120);
+                            if (!target.isBot) sfxHurt();
+                            if (target.hp <= 0) {
+                                target.hp = 0;
+                                target.alive = false;
+                                if (!target.isBot) { endGame(); return; }
+                            }
+                        }
+                    }
+                }
+
+                // パーティクル
+                for (var pr = particles.length - 1; pr >= 0; pr--) {
+                    var pa = particles[pr];
+                    pa.x += pa.vx * dt; pa.y += pa.vy * dt; pa.life -= dt;
+                    if (pa.life <= 0) particles.splice(pr, 1);
+                }
+
+                var me = players[0];
+                if (me) {
+                    camX += (me.x - camX) * 0.14;
+                    camY += (me.y - camY) * 0.14;
+                }
+                updateHUD();
+            }
+
+            function draw() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                var bg = ctx.createLinearGradient(0, 0, 0, canvas.height);
+                bg.addColorStop(0, '#fbcfe8'); bg.addColorStop(0.5, '#e0f2fe'); bg.addColorStop(1, '#ede9fe');
+                ctx.fillStyle = bg; ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+                ctx.save();
+                ctx.translate(canvas.width / 2 - camX, canvas.height / 2 - camY);
+
+                // ふわふわ雲
+                ctx.fillStyle = 'rgba(255,255,255,0.74)';
+                for (var ci = 0; ci < clouds.length; ci++) {
+                    ctx.beginPath(); ctx.arc(clouds[ci].x, clouds[ci].y, clouds[ci].r, 0, Math.PI * 2); ctx.fill();
+                }
+
+                // 虹の橋アーチ
+                var rb = ctx.createLinearGradient(WORLD_SIZE * 0.2, WORLD_SIZE * 0.2, WORLD_SIZE * 0.8, WORLD_SIZE * 0.8);
+                rb.addColorStop(0, 'rgba(244,114,182,0.22)'); rb.addColorStop(0.5, 'rgba(250,204,21,0.22)'); rb.addColorStop(1, 'rgba(56,189,248,0.22)');
+                ctx.fillStyle = rb; ctx.beginPath(); ctx.arc(WORLD_SIZE / 2, WORLD_SIZE / 2, 560, 0, Math.PI * 2); ctx.fill();
+
+                ctx.strokeStyle = 'rgba(244,114,182,0.55)'; ctx.lineWidth = 8;
+                ctx.strokeRect(40, 40, WORLD_SIZE - 80, WORLD_SIZE - 80);
+
+                // 花びら
+                for (var pe = 0; pe < petals.length; pe++) {
+                    ctx.fillStyle = petals[pe].c; ctx.beginPath(); ctx.arc(petals[pe].x, petals[pe].y, petals[pe].s, 0, Math.PI * 2); ctx.fill();
+                }
+
+                // 仲間の魔法陣（3D猫＆犬イラスト）
+                var nowSec = performance.now() * 0.001;
+                for (var cc = 0; cc < petCircles.length; cc++) {
+                    var cObj = petCircles[cc];
+                    ctx.save(); ctx.translate(cObj.x, cObj.y);
+                    ctx.strokeStyle = cObj.cd > 0 ? 'rgba(148,163,184,0.4)' : cObj.pet.color;
+                    ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, 42, 0, Math.PI * 2); ctx.stroke();
+                    ctx.fillStyle = cObj.cd > 0 ? 'rgba(255,255,255,0.2)' : 'rgba(255,255,255,0.75)';
+                    ctx.beginPath(); ctx.arc(0, 0, 34, 0, Math.PI * 2); ctx.fill();
+                    if (cObj.cd <= 0) drawPet3D(ctx, cObj.pet, 0, -4, 1.15, nowSec);
+                    ctx.fillStyle = '#4c1d95'; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center';
+                    ctx.fillText(cObj.cd > 0 ? '準備中' : cObj.pet.name, 0, 26);
+                    ctx.restore();
+                }
+
+                // 武器ドロップ
+                for (var li = 0; li < loot.length; li++) {
+                    var l = loot[li]; l.phase += 0.06;
+                    ctx.save(); ctx.translate(l.x, l.y + Math.sin(l.phase) * 3);
+                    ctx.fillStyle = l.weapon.rarity.color + '44';
+                    ctx.beginPath(); ctx.arc(0, 0, 22, 0, Math.PI * 2); ctx.fill();
+                    ctx.strokeStyle = l.weapon.rarity.color; ctx.lineWidth = 2;
+                    ctx.beginPath(); ctx.arc(0, 0, 18, 0, Math.PI * 2); ctx.stroke();
+                    drawWeaponGraphic(ctx, l.weapon.id, -8, 0, 0.9);
+                    ctx.restore();
+                }
+
+                // 弾薬ボックス
+                for (var ai = 0; ai < ammoBoxes.length; ai++) {
+                    var ab = ammoBoxes[ai]; ab.phase += 0.05;
+                    ctx.save(); ctx.translate(ab.x, ab.y + Math.sin(ab.phase) * 2.5);
+                    ctx.fillStyle = 'rgba(250,204,21,0.28)'; ctx.beginPath(); ctx.arc(0, 0, 20, 0, Math.PI * 2); ctx.fill();
+                    ctx.fillStyle = '#3f6212'; ctx.strokeStyle = '#1a2e05'; ctx.lineWidth = 2;
+                    ctx.fillRect(-12, -9, 24, 18); ctx.strokeRect(-12, -9, 24, 18);
+                    ctx.fillStyle = '#facc15'; ctx.fillRect(-7, -4, 4, 4); ctx.fillRect(3, -4, 4, 4);
+                    ctx.fillStyle = '#fef08a'; ctx.fillRect(-4, 2, 2, 5); ctx.fillRect(-1, 2, 2, 5); ctx.fillRect(2, 2, 2, 5);
+                    ctx.restore();
+                }
+
+                // 回復ドリンクボトル
+                for (var pti = 0; pti < potions.length; pti++) {
+                    var pt = potions[pti]; pt.phase += 0.07;
+                    ctx.save(); ctx.translate(pt.x, pt.y + Math.sin(pt.phase) * 3);
+                    ctx.fillStyle = 'rgba(244,114,182,0.28)'; ctx.beginPath(); ctx.arc(0, 0, 20, 0, Math.PI * 2); ctx.fill();
+                    ctx.fillStyle = '#b45309'; ctx.fillRect(-3.5, -15, 7, 5);
+                    var dGrad = ctx.createLinearGradient(0, -6, 0, 12);
+                    dGrad.addColorStop(0, '#6ee7b7'); dGrad.addColorStop(1, '#f472b6');
+                    ctx.fillStyle = dGrad; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
+                    ctx.fillRect(-8.5, -6, 17, 18); ctx.strokeRect(-8.5, -6, 17, 18);
+                    ctx.fillStyle = '#fff'; ctx.font = 'bold 9px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('♥', 0, 6);
+                    ctx.restore();
+                }
+
+                // リアル3D金貨
+                for (var coi = 0; coi < coins.length; coi++) {
+                    var co = coins[coi]; co.phase += 0.08;
+                    var sx = 0.28 + Math.abs(Math.cos(co.phase)) * 0.72;
+                    var r = co.value >= 10 ? 12 : (co.value >= 5 ? 10 : 8.5);
+                    ctx.save(); ctx.translate(co.x, co.y);
+                    ctx.fillStyle = '#b45309'; ctx.beginPath(); ctx.ellipse(2 * (1 - sx), 0, r * sx, r, 0, 0, Math.PI * 2); ctx.fill();
+                    ctx.scale(sx, 1);
+                    var cGrad = ctx.createRadialGradient(-r * 0.3, -r * 0.35, 1, 0, 0, r);
+                    cGrad.addColorStop(0, '#fef9c3'); cGrad.addColorStop(0.4, '#facc15'); cGrad.addColorStop(1, '#92400e');
+                    ctx.fillStyle = cGrad; ctx.strokeStyle = '#78350f'; ctx.lineWidth = 1.5;
+                    ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+                    ctx.fillStyle = '#fffbeb'; ctx.font = 'bold ' + Math.round(r * 0.95) + 'px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                    ctx.fillText(co.value >= 10 ? '♛' : '★', 0, 0.5);
+                    ctx.restore();
+                }
+
+                for (var zi = 0; zi < zombies.length; zi++) drawZombie(zombies[zi]);
+
+                for (var pi = 0; pi < players.length; pi++) {
+                    var pl = players[pi];
+                    if (!pl.alive) continue;
+                    drawHero3D(ctx, pl.charDef, pl.x, pl.y, 20, pl.angle, nowSec, 'topdown', pl.weapons[pl.weaponIdx].id);
+                    ctx.fillStyle = pl.id === 'me' ? '#db2777' : '#4c1d95';
+                    ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center';
+                    ctx.fillText(pl.name, pl.x, pl.y - 28);
+                    if (pl.chatTimer > 0 && pl.chatText) {
+                        var tw = Math.max(64, ctx.measureText(pl.chatText).width + 18);
+                        ctx.fillStyle = 'rgba(255,255,255,0.96)'; ctx.strokeStyle = '#ec4899'; ctx.lineWidth = 2;
+                        ctx.fillRect(pl.x - tw / 2, pl.y - 58, tw, 22); ctx.strokeRect(pl.x - tw / 2, pl.y - 58, tw, 22);
+                        ctx.fillStyle = '#831843'; ctx.font = 'bold 11px sans-serif'; ctx.fillText(pl.chatText, pl.x, pl.y - 43);
+                    }
+                    if (pl.pet) {
+                        var kx = pl.x - Math.cos(pl.angle) * 34 + 12, ky = pl.y - Math.sin(pl.angle) * 34 + 12;
+                        drawPet3D(ctx, pl.pet, kx, ky, 0.95, nowSec);
+                    }
+                }
+
+                for (var bi = 0; bi < bullets.length; bi++) {
+                    var b = bullets[bi];
+                    ctx.fillStyle = b.color; ctx.beginPath(); ctx.arc(b.x, b.y, b.isPet ? 6 : 4.5, 0, Math.PI * 2); ctx.fill();
+                }
+                for (var pr = 0; pr < particles.length; pr++) {
+                    var pa = particles[pr];
+                    ctx.globalAlpha = clamp(pa.life / pa.maxLife, 0, 1);
+                    ctx.fillStyle = pa.color; ctx.beginPath(); ctx.arc(pa.x, pa.y, pa.r, 0, Math.PI * 2); ctx.fill();
+                }
+                ctx.globalAlpha = 1;
+                ctx.restore();
+            }
+
+            function endGame() {
+                gameRunning = false;
+                hudLayer.classList.add('hidden');
+                resultScreen.classList.remove('hidden');
+                var me = players[0];
+                totalCoins += me.coins;
+                var sorted = getLeaderboard();
+                var myRank = sorted.findIndex(function (p) { return p.id === 'me'; }) + 1;
+                if (gameMode === 'team') {
+                    el('resultTitle').textContent = teamClearAchieved ? '🎉 チーム協力クリア！' : (me.alive ? 'タイムアップ！' : 'やられてしまった…');
+                    el('resultRank').textContent = 'チーム撃破 ' + teamKills + ' / ' + TEAM_KILL_GOAL + ' 体（獲得コイン ' + me.coins + '枚）';
+                } else {
+                    el('resultTitle').textContent = me.alive ? '生還クリア！' : 'やられてしまった…';
+                    el('resultRank').textContent = myRank + '位！（獲得コイン ' + me.coins + '枚）';
+                }
+                el('resultBoard').innerHTML = sorted.map(function (p, i) {
+                    var cls = p.id === 'me' ? 'lb-me' : (!p.alive ? 'lb-dead' : '');
+                    return '<div class="lb-row ' + cls + '"><span>' + (i + 1) + '. ' + p.name + '</span><span>' + (p.alive ? p.score + ' pt' : '脱落 (' + p.score + ' pt)') + '</span></div>';
+                }).join('');
+            }
+
+            function gameLoop(now) {
+                if (!gameRunning) return;
+                var dt = Math.min((now - lastTime) / 1000, 0.05);
+                lastTime = now;
+                update(dt);
+                draw();
+                requestAnimationFrame(gameLoop);
+            }
+
+            // ===== 操作イベント =====
+            var joyActive = false, joyCenter = { x: 0, y: 0 };
+            function startJoy(e) {
+                e.preventDefault();
+                joyActive = true;
+                var rect = joystickZone.getBoundingClientRect();
+                joyCenter = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+                moveJoy(e);
+            }
+            function moveJoy(e) {
+                if (!joyActive) return;
+                var pt = e.touches ? e.touches[0] : e;
+                var dx = pt.clientX - joyCenter.x, dy = pt.clientY - joyCenter.y;
+                var maxR = 40, d = Math.hypot(dx, dy), cl = Math.min(d, maxR), a = Math.atan2(dy, dx);
+                joyInput.x = d > 4 ? (Math.cos(a) * cl) / maxR : 0;
+                joyInput.y = d > 4 ? (Math.sin(a) * cl) / maxR : 0;
+                joystickKnob.style.transform = 'translate(' + (joyInput.x * maxR) + 'px,' + (joyInput.y * maxR) + 'px)';
+            }
+            function endJoy() {
+                joyActive = false; joyInput.x = 0; joyInput.y = 0;
+                joystickKnob.style.transform = 'translate(0px,0px)';
+            }
+            joystickZone.addEventListener('touchstart', startJoy, { passive: false });
+            joystickZone.addEventListener('touchmove', moveJoy, { passive: false });
+            joystickZone.addEventListener('touchend', endJoy);
+            joystickZone.addEventListener('mousedown', startJoy);
+            window.addEventListener('mousemove', function (e) {
+                moveJoy(e);
+                if (gameRunning) { mouseAim.active = true; mouseAim.x = e.clientX; mouseAim.y = e.clientY; }
+            });
+            window.addEventListener('mouseup', function () { endJoy(); isShooting = false; });
+
+            btnShoot.addEventListener('touchstart', function (e) { e.preventDefault(); unlockAudio(); mouseAim.active = false; isShooting = true; }, { passive: false });
+            btnShoot.addEventListener('touchend', function () { isShooting = false; });
+            btnShoot.addEventListener('mousedown', function () { unlockAudio(); isShooting = true; });
+
+            btnSwitch.addEventListener('click', function () {
+                unlockAudio();
+                var me = players[0];
+                if (!me) return;
+                me.weaponIdx = (me.weaponIdx + 1) % me.weapons.length;
+                me.reloadTimer = 0;
+            });
+            btnReload.addEventListener('click', function () { unlockAudio(); if (players[0]) startReload(players[0]); });
+            btnDash.addEventListener('click', function () {
+                unlockAudio();
+                var me = players[0];
+                if (!me || me.dashCd > 0) return;
+                me.dashTimer = 0.25; me.dashCd = 2.0;
+                spawnParticles(me.x, me.y, '#34d399', 8, 120);
+            });
+            muteBtn.addEventListener('click', function () {
+                unlockAudio();
+                isMuted = !isMuted;
+                muteBtn.textContent = isMuted ? '🔇' : '🔊';
+                showToast(isMuted ? '音をオフにしました' : '音をオンにしました');
+            });
+
+            window.addEventListener('keydown', function (e) {
+                keys[e.code] = true;
+                if (e.code === 'Space') { unlockAudio(); isShooting = true; }
+                if (e.code === 'KeyR' && players[0]) { unlockAudio(); startReload(players[0]); }
+            });
+            window.addEventListener('keyup', function (e) {
+                keys[e.code] = false;
+                if (e.code === 'Space') isShooting = false;
+            });
+
+            function setMode(mode) {
+                gameMode = mode;
+                var isTeam = mode === 'team';
+                modeVersusBtn.className = isTeam ? 'mode-btn' : 'mode-btn active-versus';
+                modeTeamBtn.className = isTeam ? 'mode-btn active-team' : 'mode-btn';
+            }
+            modeVersusBtn.addEventListener('click', function () { unlockAudio(); sfxSelect(); setMode('versus'); });
+            modeTeamBtn.addEventListener('click', function () { unlockAudio(); sfxSelect(); setMode('team'); });
+
+            var chatBtns = document.querySelectorAll('.chat-btn');
+            for (var cb = 0; cb < chatBtns.length; cb++) {
+                chatBtns[cb].addEventListener('click', function () {
+                    unlockAudio();
+                    var msg = this.dataset.chat;
+                    var me = players[0];
+                    if (!me || !msg) return;
+                    me.chatText = msg;
+                    me.chatTimer = 2.6;
+                    sfxSelect();
+                    showToast(me.name + '「' + msg + '」');
+                    if (isOnlineGame && roomRef) {
+                        try {
+                            roomRef.child('players/' + myPlayerId).update({
+                                chatText: msg,
+                                chatTs: Date.now()
+                            });
+                        } catch (e) {}
+                    }
+                });
+            }
+
+            // ===== オンライン・ルーム作成／参加 =====
+            function attachRoomListeners(code) {
+                activeRoomCode = code;
+                roomRef = fbDb.ref('rooms/' + code);
+                activeRoomCodeEl.textContent = code;
+                roomLobbyInfo.classList.remove('hidden');
+                hostStartBtn.classList.toggle('hidden', !isRoomHost);
+
+                roomRef.child('players').on('value', function (snap) {
+                    var data = snap.val() || {};
+                    remotePlayersData = data;
+                    var ids = Object.keys(data);
+                    roomPlayerCountEl.textContent = ids.length + ' / 5人';
+                    roomPlayersListEl.innerHTML = ids.map(function (id) {
+                        var rp = data[id];
+                        var cdef = CHAR_DEFS.find(function (c) { return c.id === rp.charId; }) || CHAR_DEFS[0];
+                        return '<span style="padding:2px 7px;border-radius:999px;background:#fff;border:1.5px solid #d8b4fe;color:#4c1d95;">' + (rp.name || 'プレイヤー') + ' (' + cdef.name + ')</span>';
+                    }).join('');
+
+                    if (gameRunning && isOnlineGame) {
+                        for (var i = 0; i < ids.length; i++) {
+                            var pid = ids[i];
+                            if (pid === myPlayerId) continue;
+                            var r = data[pid];
+                            var existing = players.find(function (pl) { return pl.id === pid; });
+                            var chDef = CHAR_DEFS.find(function (c) { return c.id === r.charId; }) || CHAR_DEFS[0];
+                            if (!existing) {
+                                players.push({
+                                    id: pid, name: r.name || 'ともだち', isBot: true, isRemote: true, charDef: chDef,
+                                    x: r.x || WORLD_SIZE / 2, y: r.y || WORLD_SIZE / 2, angle: r.angle || 0,
+                                    hp: r.hp != null ? r.hp : 120, maxHp: 120, alive: r.alive !== false,
+                                    score: r.score || 0, coins: r.coins || 0,
+                                    weapons: [makeWeapon(0, 1)], weaponIdx: 0,
+                                    fireCd: 0, reloadTimer: 0, dashCd: 0, dashTimer: 0, hurtCd: 0,
+                                    pet: null, petTimer: 0, chatText: r.chatText || '', chatTimer: r.chatText ? 2.4 : 0
+                                });
+                            } else {
+                                existing.x = r.x != null ? r.x : existing.x;
+                                existing.y = r.y != null ? r.y : existing.y;
+                                existing.angle = r.angle != null ? r.angle : existing.angle;
+                                existing.hp = r.hp != null ? r.hp : existing.hp;
+                                existing.alive = r.alive !== false;
+                                existing.score = r.score != null ? r.score : existing.score;
+                                existing.coins = r.coins != null ? r.coins : existing.coins;
+                                if (r.chatText && r.chatText !== existing.chatText) {
+                                    existing.chatText = r.chatText;
+                                    existing.chatTimer = 2.6;
+                                    showToast(existing.name + '「' + r.chatText + '」');
+                                }
+                            }
+                        }
+                    }
+                });
+
+                roomRef.child('teamKills').on('value', function (snap) {
+                    var val = snap.val();
+                    if (isOnlineGame && gameMode === 'team' && typeof val === 'number') {
+                        teamKills = Math.max(teamKills, val);
+                        if (teamKills >= TEAM_KILL_GOAL && !teamClearAchieved) {
+                            teamClearAchieved = true;
+                            sfxVictory();
+                        }
+                    }
+                });
+
+                roomRef.child('started').on('value', function (snap) {
+                    if (snap.val() === true && !gameRunning) {
+                        isOnlineGame = true;
+                        startGame();
+                    }
+                });
+            }
+
+            if (createRoomBtn) {
+                createRoomBtn.addEventListener('click', function () {
+                    unlockAudio();
+                    if (!isFirebaseReady) {
+                        showToast('先にFirebase設定を貼り付けてね！');
+                        return;
+                    }
+                    var code = (roomCodeInput.value || ('CAT' + Math.floor(10 + Math.random() * 89))).trim().toUpperCase().slice(0, 6);
+                    roomCodeInput.value = code;
+                    isRoomHost = true;
+                    var myName = (playerNameInput.value || 'クラウド').trim().slice(0, 8);
+                    fbDb.ref('rooms/' + code).set({
+                        mode: gameMode,
+                        started: false,
+                        teamKills: 0,
+                        createdAt: Date.now()
+                    }).then(function () {
+                        return fbDb.ref('rooms/' + code + '/players/' + myPlayerId).set({
+                            name: myName, charId: selectedCharId, x: WORLD_SIZE / 2, y: WORLD_SIZE / 2, hp: 120, alive: true, score: 0, coins: 0
+                        });
+                    }).then(function () {
+                        fbDb.ref('rooms/' + code + '/players/' + myPlayerId).onDisconnect().remove();
+                        attachRoomListeners(code);
+                        sfxSelect();
+                        showToast('ルーム ' + code + ' を作成したよ！');
+                    }).catch(function () { showToast('ルーム作成に失敗しました'); });
+                });
+            }
+
+            if (joinRoomBtn) {
+                joinRoomBtn.addEventListener('click', function () {
+                    unlockAudio();
+                    if (!isFirebaseReady) {
+                        showToast('先にFirebase設定を貼り付けてね！');
+                        return;
+                    }
+                    var code = (roomCodeInput.value || '').trim().toUpperCase().slice(0, 6);
+                    if (!code) { showToast('ルームコードを入力してね'); return; }
+                    isRoomHost = false;
+                    var myName = (playerNameInput.value || 'クラウド').trim().slice(0, 8);
+                    fbDb.ref('rooms/' + code + '/mode').once('value').then(function (snap) {
+                        if (snap.exists() && snap.val()) setMode(snap.val());
+                        return fbDb.ref('rooms/' + code + '/players/' + myPlayerId).set({
+                            name: myName, charId: selectedCharId, x: WORLD_SIZE / 2, y: WORLD_SIZE / 2, hp: 120, alive: true, score: 0, coins: 0
+                        });
+                    }).then(function () {
+                        fbDb.ref('rooms/' + code + '/players/' + myPlayerId).onDisconnect().remove();
+                        attachRoomListeners(code);
+                        sfxSelect();
+                        showToast('ルーム ' + code + ' に参加したよ！');
+                    }).catch(function () { showToast('参加に失敗しました'); });
+                });
+            }
+
+            if (hostStartBtn) {
+                hostStartBtn.addEventListener('click', function () {
+                    if (roomRef && isRoomHost) {
+                        roomRef.update({ started: true, mode: gameMode, teamKills: 0 });
+                    }
+                });
+            }
+
+            startBtn.addEventListener('click', function () {
+                isOnlineGame = false;
+                startGame();
+            });
+            replayBtn.addEventListener('click', function () {
+                resultScreen.classList.add('hidden');
+                lobbyScreen.classList.remove('hidden');
+                resizeCanvas();
+                updatePreviewUI();
+                requestAnimationFrame(renderPreviewLoop);
+            });
+
+            resizeCanvas();
+            buildCharGrid();
+            requestAnimationFrame(renderPreviewLoop);
+        })();
+    </script>
+</body>
+</html>
